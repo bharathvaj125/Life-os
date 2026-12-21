@@ -26,8 +26,9 @@ import kotlin.concurrent.thread
 
 /**
  * TNPDCL's official website, opened inside the app. The household types its own service connection number and
- * CAPTCHA; the app never fills in or reads the form. The only thing the app does is catch the bill PDF that TNPDCL
- * sends back, and hand it to the LiFE-OS page, which uploads it for the server to check.
+ * CAPTCHA; the app never fills in the form. It catches the bill PDF that TNPDCL sends back and hands it to the
+ * LiFE-OS page, which uploads it for the server to check. To fetch a bill that comes as the answer to a form, it keeps
+ * a copy of the last form sent to TNPDCL (never the CAPTCHA login form) in memory, and re-sends it only to TNPDCL.
  *
  * Rules: only https pages on TNPDCL's sites load, the address is always shown at the top, and any certificate
  * problem stops the page.
@@ -66,7 +67,7 @@ class PortalActivity : Activity() {
         status = TextView(this).apply {
             textSize = 13f
             setPadding(pad, pad / 2, pad, pad / 2)
-            text = "Enter your service connection number and the CAPTCHA, then download the bill. LiFE-OS does not see what you type."
+            text = "Enter your service connection number and the CAPTCHA, then download the bill. Only the bill PDF is sent to LiFE-OS."
         }
         web = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -97,6 +98,10 @@ class PortalActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 showAddress(url)
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (Config.isTnpdcl(Uri.parse(url))) view.evaluateJavascript(FORM_WATCH_JS, null)
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -150,17 +155,47 @@ class PortalActivity : Activity() {
         }
     }
 
-    /** Downloads the bill with the same session cookies the TNPDCL page is using. */
+    /**
+     * Downloads the bill with the same session cookies the TNPDCL page is using. TNPDCL's site (JSF) often sends the
+     * bill as the answer to a form POST; a plain GET of that address gives an error page. So if the download address
+     * is the address of the last form the page sent, the same form is sent again (to TNPDCL only).
+     */
     private fun fetchPdf(url: String, userAgent: String, pageUrl: String) {
         try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 20000
-            conn.readTimeout = 30000
-            conn.setRequestProperty("User-Agent", userAgent)
-            conn.setRequestProperty("Referer", pageUrl)
-            CookieManager.getInstance().getCookie(url)?.let { conn.setRequestProperty("Cookie", it) }
-            val code = conn.responseCode
+            val post = lastPost?.takeIf { sameAddress(it.action, url) }
+            var target = url
+            var conn: HttpURLConnection
+            var code: Int
+            var hops = 0
+            while (true) {
+                conn = URL(target).openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 20000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("User-Agent", userAgent)
+                conn.setRequestProperty("Referer", pageUrl)
+                CookieManager.getInstance().getCookie(target)?.let { conn.setRequestProperty("Cookie", it) }
+                if (post != null && hops == 0) {
+                    val body = post.body.toByteArray(Charsets.UTF_8)
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    conn.outputStream.use { it.write(body) }
+                }
+                code = conn.responseCode
+                val next = conn.getHeaderField("Location")
+                if (code in 301..308 && next != null && hops < 3) {
+                    val resolved = URL(URL(target), next).toString()
+                    if (!Config.isTnpdcl(Uri.parse(resolved))) {
+                        showStatus("TNPDCL sent the download somewhere else, so it was stopped.", error = true)
+                        return
+                    }
+                    target = resolved
+                    hops++
+                    continue
+                }
+                break
+            }
             if (code != 200) {
                 showStatus("TNPDCL did not send the bill (code $code). Try the download button again.", error = true)
                 return
@@ -208,7 +243,26 @@ class PortalActivity : Activity() {
 
     private fun quote(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
+    private class PostRecord(val action: String, val body: String)
+
+    /** The last form the TNPDCL page sent (not the CAPTCHA login form). Kept in memory only, and only re-sent to TNPDCL. */
+    @Volatile private var lastPost: PostRecord? = null
+
+    private fun sameAddress(a: String, b: String): Boolean {
+        fun clean(s: String) = s.substringBefore('#').trimEnd('/')
+        return clean(a) == clean(b)
+    }
+
     inner class PortalBridge {
+        @JavascriptInterface
+        fun onFormPost(action: String, body: String, pageUrl: String) {
+            val uri = Uri.parse(action)
+            if (!Config.isTnpdcl(Uri.parse(pageUrl)) || !Config.isTnpdcl(uri)) return
+            if (uri.path?.endsWith("/logincheck") == true) return // never keep the CAPTCHA login form
+            if (body.length > 200_000) return
+            lastPost = PostRecord(action, body)
+        }
+
         @JavascriptInterface
         fun onBlob(base64: String, pageUrl: String) {
             if (!Config.isTnpdcl(Uri.parse(pageUrl))) {
@@ -222,6 +276,31 @@ class PortalActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         web.saveState(outState)
+    }
+
+    companion object {
+        /**
+         * Notes each form the TNPDCL page sends (method POST, plain encoding), so a bill that comes back as the answer
+         * to that form can be fetched again with the same data. It does not change or block anything on the page.
+         */
+        private val FORM_WATCH_JS = """
+            (function(){
+              if (window.__lifeosWatch) return; window.__lifeosWatch = true;
+              function note(form, submitter){
+                try {
+                  if (!form || String(form.method).toLowerCase() !== 'post') return;
+                  if (form.enctype && form.enctype.indexOf('multipart') >= 0) return;
+                  var fd = new FormData(form);
+                  if (submitter && submitter.name) fd.append(submitter.name, submitter.value || '');
+                  var p = new URLSearchParams(); fd.forEach(function(v,k){ if (typeof v === 'string') p.append(k, v); });
+                  LifeOsPortal.onFormPost(form.action || location.href, p.toString(), location.href);
+                } catch (e) {}
+              }
+              document.addEventListener('submit', function(e){ note(e.target, e.submitter); }, true);
+              var orig = HTMLFormElement.prototype.submit;
+              HTMLFormElement.prototype.submit = function(){ note(this, null); return orig.apply(this, arguments); };
+            })();
+        """.trimIndent()
     }
 
     @Deprecated("Back handling for a plain Activity")

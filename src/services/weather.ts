@@ -8,13 +8,36 @@ import { placeForPincode } from "@/lib/weather/places";
  * Live forecast from Open-Meteo (free, no key, CC BY 4.0). Every failure returns null so a slow, offline or
  * rate-limited weather service can never break a page. The browser then tries on its own connection.
  */
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 2500;
 /** Forecasts barely change in 15 minutes, so serving a cached copy keeps pages fast and the free API unhammered. */
 const CACHE_SECONDS = 900;
+/** After a failure, pages skip the service for this long instead of each waiting for it to time out again. */
+const FAILURE_PAUSE_MS = 10 * 60_000;
 
-export async function getWeatherForPincode(pincode: string): Promise<Weather | null> {
+const g = globalThis as typeof globalThis & { __lifeosWeather?: Map<string, { at: number; value: Promise<Weather | null> }>; __lifeosMaxTemp?: Map<string, { at: number; value: Promise<number | null> }> };
+
+/** Keeps one answer per city in memory: a good one for 15 minutes, a failure for 10, and shares a request already on its way. */
+async function remember<T>(store: Map<string, { at: number; value: Promise<T | null> }>, key: string, load: () => Promise<T | null>): Promise<T | null> {
+  const hit = store.get(key);
+  if (hit) {
+    const v = await hit.value;
+    const age = Date.now() - hit.at;
+    if (v === null ? age < FAILURE_PAUSE_MS : age < CACHE_SECONDS * 1000) return v;
+    // Another request already started a fresh one: use that.
+    if (store.get(key) !== hit) return remember(store, key, load);
+  }
+  const value = load();
+  store.set(key, { at: Date.now(), value });
+  return value;
+}
+
+export function getWeatherForPincode(pincode: string): Promise<Weather | null> {
   const place = placeForPincode(pincode);
-  if (!place) return null;
+  if (!place) return Promise.resolve(null);
+  return remember((g.__lifeosWeather ??= new Map()), place.city, () => loadWeather(place));
+}
+
+async function loadWeather(place: NonNullable<ReturnType<typeof placeForPincode>>): Promise<Weather | null> {
   try {
     const res = await fetch(forecastUrl(place), { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "LiFE-OS/1.0 (household sustainability app)" }, next: { revalidate: CACHE_SECONDS } });
     if (!res.ok) {
@@ -38,6 +61,10 @@ export async function getTodayMaxTemp(pincode: string): Promise<number | null> {
   if (open) return open.today.maxC;
   const place = placeForPincode(pincode);
   if (!place) return null;
+  return remember((g.__lifeosMaxTemp ??= new Map()), place.city, () => loadMetMaxTemp(place));
+}
+
+async function loadMetMaxTemp(place: NonNullable<ReturnType<typeof placeForPincode>>): Promise<number | null> {
   try {
     const url = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${place.latitude.toFixed(4)}&lon=${place.longitude.toFixed(4)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { "user-agent": "LiFE-OS/1.0 https://github.com/bharathvaj125/Life-os" }, next: { revalidate: CACHE_SECONDS } });

@@ -33,10 +33,12 @@ The PDF itself is not stored, only the numbers, the last four digits of the conn
 
 ## Build
 
-Needs Android Studio (it brings the Android SDK) and JDK 17.
+Needs Android Studio (it brings the Android SDK) and a JDK from 17 to 22. Gradle 8.9 does not run on Java 23 or newer, so if Studio says "Gradle JVM version 25 is incompatible", pick **Use JVM 21**.
 
 1. Android Studio → **Open** → this `android` folder. Let it sync; it downloads Gradle 8.9 and the Android plugin.
 2. Run on a phone or emulator: **Run ▶ app**.
+
+From a terminal (Windows): set `JAVA_HOME` to a JDK 17–21, then `gradlew.bat assembleDebug`. The app file is `app/build/outputs/apk/debug/app-debug.apk`.
 
 The app opens `https://life-os-catalyx.onrender.com` by default. To test against a local server from the emulator:
 

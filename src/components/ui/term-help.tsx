@@ -11,7 +11,7 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
   },
   kwh: {
     title: "kWh (Electricity Unit)",
-    explanation: "Kilowatt-hour — exactly 1 'Unit' printed on your DISCOM electricity bill (e.g. Torrent Power, UGVCL, PGVCL).",
+    explanation: "Kilowatt-hour — exactly 1 'Unit' printed on your DISCOM electricity bill (TNPDCL in Tamil Nadu).",
     practicalTip: "Running a 1.5-ton split AC for 1 hour consumes roughly 1 to 1.5 kWh.",
   },
   kwp: {

@@ -6,7 +6,7 @@ import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import { ApiError } from "@/lib/api";
 import { completeTask } from "./actions";
-import { rankDistricts, rankingScore, type DistrictScore } from "@/lib/calculations/ranking";
+import { carbonCut, carbonScore, rankDistricts, rankingScore, type DistrictScore } from "@/lib/calculations/ranking";
 import { photoVerifiedUserIds } from "./proofs";
 
 /** The first three sample households of each area stand in for bill-scanned ones. The tier is not stored for them in the database. */
@@ -31,6 +31,11 @@ export interface LeaderRow {
   verificationTier: "self_reported" | "bill_verified" | "smart_meter";
   /** An administrator approved a photo for this household. */
   photoVerified: boolean;
+  /** Monthly CO₂ below the household's own starting level, or null with under two months logged. */
+  cutKg: number | null;
+  cutPct: number | null;
+  /** What the carbon board sorts by: the cut as a share, at half weight for typed figures. */
+  carbonScore: number | null;
 }
 
 export async function getCommunityView(user: User, now: Date = new Date()) {
@@ -61,6 +66,8 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
 
   // What people claim is weighed by how well it is backed, so a household with photos and a scanned bill outranks one that only ticks boxes.
   const scoreOf = (u: User) => rankingScore(byUser.get(u.id) ?? [], tierOf(u) !== "self_reported");
+  const snapsBy = new Map<string, { period: string; totalKg: number }[]>();
+  for (const x of snapshots) snapsBy.set(x.userId, [...(snapsBy.get(x.userId) ?? []), x]);
 
   // Only people who opted in appear, plus you, so you can always see your own standing.
   const board = (scope: (u: User) => boolean): LeaderRow[] =>
@@ -69,6 +76,10 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
       .map((u) => ({ u, r: scoreOf(u) }))
       .sort((a, b) => b.r.score - a.r.score || b.r.verified - a.r.verified || a.u.displayName.localeCompare(b.u.displayName))
       .map(({ u, r }, i) => ({
+        ...(() => {
+          const cut = carbonCut(snapsBy.get(u.id) ?? []);
+          return { cutKg: cut?.cutKg ?? null, cutPct: cut?.cutPct ?? null, carbonScore: cut ? carbonScore(cut, tierOf(u) !== "self_reported") : null };
+        })(),
         rank: i + 1,
         displayName: u.displayName,
         region: regionLabel(regionOf(u.pincode)),

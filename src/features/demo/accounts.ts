@@ -13,10 +13,10 @@ export interface DemoAccountInfo {
 
 /** What the welcome screen shows. The builders below create the matching account on first use. */
 export const DEMO_ACCOUNTS: DemoAccountInfo[] = [
-  { key: "patel", title: "Anika Trivedi", blurb: "Household · Ahmedabad flat with two ACs and a geyser", role: "citizen", initial: "A" },
-  { key: "desai", title: "Rohan Parmar", blurb: "Household · Surat house with rooftop solar and an e-scooter", role: "citizen", initial: "R" },
+  { key: "patel", title: "Kavya Raman", blurb: "Household · Chennai flat with two ACs and a geyser", role: "citizen", initial: "K" },
+  { key: "desai", title: "Arun Kumar", blurb: "Household · Coimbatore house with rooftop solar and an e-scooter", role: "citizen", initial: "A" },
   { key: "installer", title: "Sunrise Solar", blurb: "Installer · manage a vendor listing and see local demand", role: "installer", initial: "S" },
-  { key: "admin", title: "GEDA administrator", blurb: "Administrator · area totals and vendor review (view only)", role: "admin", initial: "G" },
+  { key: "admin", title: "TEDA administrator", blurb: "Administrator · district totals and vendor review (view only)", role: "admin", initial: "T" },
 ];
 
 export const demoUserId = (key: DemoKey) => `demo-login-${key}`;

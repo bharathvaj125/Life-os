@@ -4,7 +4,7 @@ import type { RewardCard, User } from "@/types";
 import { ApiError } from "@/lib/api";
 import { computeStreak } from "@/lib/calculations/gamification";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
-import { cardSources, rewardFor, toCardView, walletPoints, type CardView } from "@/lib/calculations/rewards";
+import { cardSources, greenPoints, rewardFor, toCardView, type CardView, type GreenPoints } from "@/lib/calculations/rewards";
 import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 
@@ -36,16 +36,19 @@ export interface RewardsView {
   cards: CardView[];
   unscratched: number;
   walletPoints: number;
+  green: GreenPoints;
   badges: string[];
   offers: string[];
 }
 
 export async function getRewards(user: User, now: Date = new Date()): Promise<RewardsView> {
-  const cards = (await syncRewardCards(user, now)).sort((a, b) => Number(Boolean(a.scratchedAt)) - Number(Boolean(b.scratchedAt)) || b.createdAt.localeCompare(a.createdAt));
+  const [synced, completions] = await Promise.all([syncRewardCards(user, now), getRepository().listCompletions(user.id)]);
+  const cards = synced.sort((a, b) => Number(Boolean(a.scratchedAt)) - Number(Boolean(b.scratchedAt)) || b.createdAt.localeCompare(a.createdAt));
   return {
     cards: cards.map(toCardView),
     unscratched: cards.filter((c) => !c.scratchedAt).length,
-    walletPoints: walletPoints(cards),
+    walletPoints: greenPoints(cards, completions).total,
+    green: greenPoints(cards, completions),
     badges: [...new Set(cards.filter((c) => c.rewardKind === "badge").map((c) => c.rewardLabel ?? ""))].filter(Boolean),
     offers: cards.filter((c) => c.rewardKind === "offer").map((c) => c.rewardLabel ?? "").filter(Boolean),
   };

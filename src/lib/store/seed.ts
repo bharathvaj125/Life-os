@@ -10,11 +10,11 @@ function rng(seed: number) {
   return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
 }
 
-const NAMES = ["Aarav", "Diya", "Kabir", "Meera", "Rohan", "Isha", "Vihaan", "Anaya", "Arjun", "Saanvi", "Reyansh", "Kiara", "Yash", "Tara", "Dev", "Nisha", "Om", "Riya"];
+const NAMES = ["Karthik", "Divya", "Senthil", "Meena", "Vignesh", "Priya", "Murugan", "Lakshmi", "Arjun", "Nandhini", "Surya", "Kaviya", "Prakash", "Janani", "Dinesh", "Revathi", "Gokul", "Swathi"];
 const REGIONS: { prefix: string; pincode: string }[] = [
-  { prefix: "380", pincode: "380015" },
-  { prefix: "382", pincode: "382010" },
-  { prefix: "390", pincode: "390007" },
+  { prefix: "600", pincode: "600040" },
+  { prefix: "641", pincode: "641018" },
+  { prefix: "625", pincode: "625020" },
 ];
 
 /**
@@ -28,9 +28,9 @@ export function buildSeed(now: Date): StoreData {
   const createdAt = now.toISOString();
 
   const challenges: Challenge[] = [
-    { id: "cool-24-ahmedabad", title: "Cool 24 · Ahmedabad", description: "Keep AC at 24 °C or above and shift heavy appliances off-peak.", region: "Ahmedabad", regionPrefix: "380", metric: "actions", target: 250, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
-    { id: "gandhinagar-150kg", title: "150 kg Club · Gandhinagar", description: "Together avoid 150 kg of CO₂e through everyday habits.", region: "Gandhinagar", regionPrefix: "382", metric: "kg_avoided", target: 150, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
-    { id: "gujarat-peak-pledge", title: "Gujarat Peak-Hour Pledge", description: "Gujarat-wide: 1,000 appliance runs moved out of the 6–10 PM peak.", region: "Gujarat", regionPrefix: null, metric: "actions", target: 1000, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
+    { id: "cool-24-chennai", title: "Cool 24 · Chennai", description: "Keep the AC at 24 °C or above and move heavy appliances out of the 6–10 PM peak.", region: "Chennai", regionPrefix: "600", metric: "actions", target: 250, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
+    { id: "kovai-150kg", title: "150 kg Club · Coimbatore", description: "Together avoid 150 kg of CO₂e through everyday habits.", region: "Coimbatore / Tiruppur", regionPrefix: "641", metric: "kg_avoided", target: 150, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
+    { id: "tn-peak-pledge", title: "Tamil Nadu Peak-Hour Pledge", description: "Tamil Nadu-wide: 1,000 appliance runs moved out of the 6–10 PM peak.", region: "Tamil Nadu", regionPrefix: null, metric: "actions", target: 1000, startsOn: addDays(today, -14), endsOn: addDays(today, 30) },
   ];
 
   const users: User[] = [];
@@ -49,7 +49,7 @@ export function buildSeed(now: Date): StoreData {
       const base = 90 + size * 45 + rand() * 80;
       for (let m = 2; m >= 0; m--) {
         const kwh = Math.round(base * (1 + (rand() - 0.5) * 0.18 - (2 - m) * -0.01));
-        const input = { electricityKwh: kwh, billAmountInr: Math.round(kwh * (5.5 + rand())), lpgCylinders: rand() > 0.5 ? 1 : 0.5, carKm: Math.round(rand() * 300), bikeKm: Math.round(rand() * 250), publicKm: Math.round(rand() * 150) };
+        const input = { electricityKwh: kwh, billAmountInr: Math.round(kwh * (4.5 + rand() * 2)), lpgCylinders: rand() > 0.5 ? 1 : 0.5, carKm: Math.round(rand() * 300), bikeKm: Math.round(rand() * 250), publicKm: Math.round(rand() * 150) };
         snapshots.push({ ...input, ...calculateFootprint(input), id: `${id}-${m}`, userId: id, period: shiftPeriod(period, -m), createdAt });
       }
 
@@ -64,8 +64,8 @@ export function buildSeed(now: Date): StoreData {
         completions.push({ id: `${id}-c${n}`, userId: id, taskId: task.id, dedupeKey: key, completedOn: date, points: task.points, impactKg: impactKgOf(task), createdAt });
       }
 
-      memberships.push({ challengeId: "gujarat-peak-pledge", userId: id, joinedAt: createdAt });
-      memberships.push({ challengeId: ri === 0 ? "cool-24-ahmedabad" : ri === 1 ? "gandhinagar-150kg" : "gujarat-peak-pledge", userId: id, joinedAt: createdAt });
+      memberships.push({ challengeId: "tn-peak-pledge", userId: id, joinedAt: createdAt });
+      memberships.push({ challengeId: ri === 0 ? "cool-24-chennai" : ri === 1 ? "kovai-150kg" : "tn-peak-pledge", userId: id, joinedAt: createdAt });
     }
   });
 
@@ -81,13 +81,10 @@ export function buildPublicDirectory(createdAt: string): Vendor[] {
   const base = { status: "approved" as const, isSample: false, createdAt };
   const official = { ...base, listingKind: "official" as const };
   return [
-    { ...official, id: "public-pgvcl", name: "PGVCL (Paschim Gujarat Vij Company)", city: "Rajkot", pincode: "360004", services: ["rooftop-solar"], website: "https://pgvcl.com/solar_rooftop", sourceUrl: "https://pgvcl.com/solar_rooftop", empanelmentClaim: "Electricity company for Saurashtra and Kutch: net metering and empanelled vendor list" },
-    { ...official, id: "public-dgvcl", name: "DGVCL (Dakshin Gujarat Vij Company)", city: "Surat", pincode: "395006", services: ["rooftop-solar"], website: "https://www.dgvcl.com", sourceUrl: "https://www.dgvcl.com", empanelmentClaim: "Electricity company for South Gujarat: net metering and empanelled vendor list" },
-    { ...official, id: "public-mgvcl", name: "MGVCL (Madhya Gujarat Vij Company)", city: "Vadodara", pincode: "390007", services: ["rooftop-solar"], website: "https://www.mgvcl.com", sourceUrl: "https://www.mgvcl.com", empanelmentClaim: "Electricity company for Central Gujarat: net metering and empanelled vendor list" },
-    { ...official, id: "public-ugvcl", name: "UGVCL (Uttar Gujarat Vij Company)", city: "Mehsana", pincode: "384001", services: ["rooftop-solar"], website: "https://www.ugvcl.com", sourceUrl: "https://www.ugvcl.com", empanelmentClaim: "Electricity company for North Gujarat: net metering and empanelled vendor list" },
-    { ...official, id: "public-geda", name: "GEDA (Gujarat Energy Development Agency)", city: "Gandhinagar", pincode: "382011", services: ["rooftop-solar", "solar-water-heater", "energy-audit"], website: "https://geda.gujarat.gov.in", sourceUrl: "https://geda.gujarat.gov.in", empanelmentClaim: "State agency for renewable energy programmes" },
-    { ...base, listingKind: "company" as const, id: "public-torrent-power", name: "Torrent Power", city: "Ahmedabad", pincode: "380015", services: ["rooftop-solar"], website: "https://www.torrentpower.com", sourceUrl: "https://www.torrentpower.com", empanelmentClaim: "Electricity company for Ahmedabad, Gandhinagar and Surat; rooftop solar information on its website" },
-    { ...base, listingKind: "company" as const, id: "public-heaven-green", name: "Heaven Green Energy", city: "Surat", pincode: "394101", services: ["rooftop-solar"], website: "https://www.heavengreenenergy.com", sourceUrl: "https://www.heavengreenenergy.com/contact", empanelmentClaim: "Rooftop solar company based in Surat with offices in Ahmedabad and Vadodara (from its own website)" },
+    { ...official, id: "public-tnpdcl", name: "TNPDCL (Tamil Nadu Power Distribution Corporation)", city: "Chennai", pincode: "600002", services: ["rooftop-solar"], website: "https://www.tnpdcl.org/en/tnpdcl/", sourceUrl: "https://www.tnpdcl.org/en/tnpdcl/", empanelmentClaim: "State electricity company: rooftop solar and net-meter applications, tariff and bills" },
+    { ...official, id: "public-teda", name: "TEDA (Tamil Nadu Energy Development Agency)", city: "Chennai", pincode: "600008", services: ["rooftop-solar", "solar-water-heater", "energy-audit"], website: "https://teda.in/", sourceUrl: "https://teda.in/", empanelmentClaim: "State agency for renewable energy programmes and the rooftop solar top-up" },
+    { ...official, id: "public-tnerc", name: "TNERC (Tamil Nadu Electricity Regulatory Commission)", city: "Chennai", pincode: "600008", services: ["energy-audit"], website: "https://tnerc.tn.gov.in/", sourceUrl: "https://tnerc.tn.gov.in/", empanelmentClaim: "Regulator: publishes the tariff orders and net-metering rules" },
+    { ...official, id: "public-cmrl", name: "Chennai Metro Rail (CMRL)", city: "Chennai", pincode: "600107", services: ["ev-charging"], website: "https://chennaimetrorail.org/", sourceUrl: "https://chennaimetrorail.org/", empanelmentClaim: "Public transport: the lowest-carbon way across Chennai" },
   ];
 }
 
@@ -98,10 +95,10 @@ export function buildPublicDirectory(createdAt: string): Vendor[] {
 export function buildSampleVendors(createdAt: string): Vendor[] {
   const base = { status: "approved" as const, isSample: true, createdAt };
   return [
-    { ...base, id: "sample-vendor-1", name: "Sample Rooftop Solar Works (sample)", city: "Ahmedabad", pincode: "380015", services: ["rooftop-solar", "energy-audit"] },
-    { ...base, id: "sample-vendor-2", name: "Sample Surya Installers (sample)", city: "Gandhinagar", pincode: "382010", services: ["rooftop-solar", "solar-water-heater"] },
-    { ...base, id: "sample-vendor-3", name: "Sample Green Home Appliances (sample)", city: "Vadodara", pincode: "390007", services: ["efficient-appliances", "energy-audit"] },
-    { ...base, id: "sample-vendor-4", name: "Sample EV Charge Point Services (sample)", city: "Surat", pincode: "395003", services: ["ev-charging"] },
-    { ...base, id: "sample-vendor-5", name: "Sample Solar Heater Co. (sample)", city: "Rajkot", pincode: "360001", services: ["solar-water-heater", "rooftop-solar"] },
+    { ...base, id: "sample-vendor-1", name: "Sample Rooftop Solar Works (sample)", city: "Chennai", pincode: "600040", services: ["rooftop-solar", "energy-audit"] },
+    { ...base, id: "sample-vendor-2", name: "Sample Suriya Installers (sample)", city: "Coimbatore", pincode: "641018", services: ["rooftop-solar", "solar-water-heater"] },
+    { ...base, id: "sample-vendor-3", name: "Sample Green Home Appliances (sample)", city: "Madurai", pincode: "625020", services: ["efficient-appliances", "energy-audit"] },
+    { ...base, id: "sample-vendor-4", name: "Sample EV Charge Point Services (sample)", city: "Tiruchirappalli", pincode: "620001", services: ["ev-charging"] },
+    { ...base, id: "sample-vendor-5", name: "Sample Solar Heater Co. (sample)", city: "Salem", pincode: "636001", services: ["solar-water-heater", "rooftop-solar"] },
   ];
 }

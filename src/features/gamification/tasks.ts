@@ -9,6 +9,8 @@ export const TASKS: Task[] = [
   { id: "air-dry", title: "Air-dry the laundry this week", description: "Skip the dryer for a week.", category: "energy", cadence: "weekly", points: 20, kwhSaved: 4, kgSaved: 0, assumption: "Two dryer loads at about 2 kWh each." },
   { id: "led-swap", title: "Replace old bulbs with LEDs", description: "Swap incandescent or CFL bulbs in the rooms you use most.", category: "energy", cadence: "once", points: 40, kwhSaved: 30, kgSaved: 0, assumption: "Four bulbs, 50 W saved each, 5 hours a day, counted once for one month.", proof: "photo" },
   { id: "bee-appliance", title: "Buy a BEE 5-star appliance", description: "Replace an old fridge, AC or fan with a 5-star rated one. Send a photo of its energy label.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. No saving is claimed until it shows on your bill.", proof: "photo" },
+  { id: "bldc-fan", title: "Switch to a BLDC ceiling fan", description: "Replace an old ceiling fan with a BEE 5-star BLDC fan. Send a photo of the fan's box or label.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. An old fan draws about 75 W and a BLDC fan about 30 W; the saving shows on your bill.", proof: "photo" },
+  { id: "solar-water-heater", title: "Install a solar water heater", description: "Replace the electric geyser with a solar water heater. Send a photo of the heater on your roof.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. A 100-litre heater replaces most geyser use; the saving shows on your bill.", proof: "photo" },
   { id: "solar-installed", title: "Get rooftop solar installed", description: "Send a photo of your installed panels or the inverter. An administrator checks it.", category: "community", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. Real generation shows up on your meter and bill.", proof: "photo" },
   { id: "transit-day", title: "Leave the car at home for a day", description: "Use the bus, metro, a shared ride or walk.", category: "mobility", cadence: "weekly", points: 25, kwhSaved: 0, kgSaved: 1.4, assumption: "A 10 km trip by public transport instead of by car." },
   { id: "pressure-cook", title: "Use a pressure cooker for a meal", description: "Dal, rice or vegetables in a pressure cooker.", category: "cooking", cadence: "daily", points: 10, kwhSaved: 0, kgSaved: 0.15, assumption: "About 0.05 kg less LPG per meal." },
@@ -34,6 +36,7 @@ const NEEDS: Record<string, (e: Equipment, roof: RoofAccess | undefined) => bool
   "pump-midday": (e) => e.waterPump,
   "solar-selfuse": (e) => e.rooftopSolar,
   "solar-installed": (e) => e.rooftopSolar,
+  "solar-water-heater": (e) => e.geyser,
 };
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateFootprint, trendOf } from "@/lib/calculations/footprint";
-import { estimateSolar, subsidyFor } from "@/lib/calculations/solar";
+import { estimateSolar, subsidyFor, tnTopUpFor } from "@/lib/calculations/solar";
+import { tnBimonthlyBill } from "@/lib/calculations/tn-tariff";
 import { DAILY_GOAL_POINTS, challengeProgress, computeStreak, dedupeKeyFor, evaluateCompletion, levelFor } from "@/lib/calculations/gamification";
 import { generateNudges } from "@/lib/calculations/nudges";
 import { MIN_GROUP_SIZE, aggregateByRegion } from "@/lib/calculations/aggregate";
@@ -53,10 +54,42 @@ describe("solar", () => {
   it("applies shade as a reduction", () => {
     expect(estimateSolar({ ...base, shade: "heavy" }).capacityKwp).toBeLessThan(estimateSolar(base).capacityKwp);
   });
-  it("caps the subsidy and always tells the user it is unverified", () => {
+  it("caps the subsidy and tells the user to confirm it", () => {
     expect(subsidyFor(10)).toBe(78000);
     expect(subsidyFor(1)).toBe(30000);
-    expect(estimateSolar(base).notes.join(" ")).toMatch(/unverified/i);
+    expect(tnTopUpFor(0.8)).toBe(0);
+    expect(tnTopUpFor(2.5)).toBe(10000);
+    expect(tnTopUpFor(5)).toBe(22000);
+    expect(estimateSolar(base).notes.join(" ")).toMatch(/confirm/i);
+  });
+  it("uses the location's own yield when given one", () => {
+    const sunny = { annual: 1700, monthly: Array(12).fill(1700 / 12), label: "test" };
+    const e = estimateSolar({ ...base, solarYield: sunny });
+    expect(e.yieldPerKwp).toBe(1700);
+    expect(e.maxFitKwp).toBeLessThanOrEqual(estimateSolar(base).maxFitKwp);
+  });
+});
+
+describe("Tamil Nadu tariff and solar", () => {
+  it("bills the TNERC 2025 slabs after the free units", () => {
+    // Up to 500 units in two months: 200 free, then 4.95 to 400 and 6.65 to 500.
+    expect(tnBimonthlyBill(200).payable).toBe(0);
+    expect(tnBimonthlyBill(400).payable).toBe(990);
+    expect(tnBimonthlyBill(500).payable).toBe(Math.round(200 * 4.95 + 100 * 6.65));
+    // Above 500 only 100 units are free.
+    expect(tnBimonthlyBill(600).payable).toBe(Math.round(300 * 4.95 + 100 * 6.65 + 100 * 8.8));
+  });
+  it("says solar will not help when the bill is already free", () => {
+    const e = estimateSolar({ roofAreaM2: 60, monthlyKwh: 90, shade: "none" });
+    expect(e.viable).toBe(false);
+    expect(e.reason).toBe("bill-already-free");
+  });
+  it("recommends the fastest-payback size, which can be smaller than what fits", () => {
+    const e = estimateSolar({ roofAreaM2: 200, monthlyKwh: 450, shade: "none" });
+    expect(e.viable).toBe(true);
+    expect(e.capacityKwp).toBeLessThanOrEqual(e.maxFitKwp);
+    expect(e.billAfterInr).toBeLessThan(e.billNowInr);
+    expect(e.stateTopUpInr).toBeGreaterThan(0);
   });
 });
 

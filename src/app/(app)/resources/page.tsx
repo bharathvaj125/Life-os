@@ -4,7 +4,7 @@ import { ExternalLink, FileText, Sun } from "lucide-react";
 import { SolarScene } from "@/components/brand/solar-scene";
 import { SolarCalculator } from "@/components/solar/solar-calculator";
 import { Card } from "@/components/ui/card";
-import { locateByPincode } from "@/lib/maps/locate";
+import { DEFAULT_PLACE, placeForPincode } from "@/lib/weather/places";
 import { requireUser } from "@/lib/auth/session";
 import { RESOURCES } from "@/features/solar/resources";
 import { listSnapshots } from "@/services/footprint";
@@ -25,7 +25,7 @@ export default async function ResourcesPage() {
       <h1>From Intent to Rooftop</h1>
       <SolarScene compact />
       <p className="intro">
-        Explore rooftop solar feasibility for your property, calculate your PM Surya Ghar central subsidy entitlement, and access verified government energy transition resources.
+        See what rooftop solar would really do for your Tamil Nadu home: measured on your own roof, with the sunshine record for that spot, your TNPDCL slabs and free units, and both the central and state subsidy.
       </p>
 
       <Card
@@ -35,7 +35,7 @@ export default async function ResourcesPage() {
       >
         <div style={{ marginBottom: "18px" }}>
           <p style={{ margin: 0, color: "var(--muted-text)" }}>
-            Calculates optimal kWp capacity, annual kWh generation, financial payback, and the central subsidy using PM Surya Ghar subsidy slabs. These are planning estimates; confirm exact figures on the national portal before you apply.
+            Recommends the size that pays back fastest, not just the biggest that fits. Yield is from PVGIS (European Commission), bills from the TNERC 2025 tariff order. These are planning estimates; confirm subsidy amounts on the national portal and with TNPDCL before you apply.
           </p>
         </div>
         {user.equipment?.rooftopSolar ? (
@@ -56,7 +56,7 @@ export default async function ResourcesPage() {
           defaultTariff={rate}
           defaultPincode={user.pincode}
           signedIn
-          roofCentre={locateByPincode(user.pincode, "roof") ?? [22.6, 71.5]}
+          roofCentre={(({ latitude, longitude }) => [latitude, longitude] as [number, number])(placeForPincode(user.pincode) ?? DEFAULT_PLACE)}
         />
       </Card>
 
@@ -72,12 +72,12 @@ export default async function ResourcesPage() {
       <div className="grid four">
         <Card title="1. Eligibility & Portal" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>01</span>}>
           <p style={{ fontSize: "14px" }}>
-            Register on the national <strong>PM Surya Ghar</strong> portal with your DISCOM consumer account number and mobile number.
+            Register on the national <strong>PM Surya Ghar</strong> portal with your TNPDCL service connection number and mobile number.
           </p>
         </Card>
         <Card title="2. Technical Approval" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>02</span>}>
           <p style={{ fontSize: "14px" }}>
-            Submit an online net-metering application. Your local DISCOM reviews transformer capacity and issues technical feasibility approval (TFR).
+            Submit an online net-metering application. TNPDCL reviews transformer capacity and issues technical feasibility approval (TFR).
           </p>
         </Card>
         <Card title="3. Empanelled Installer" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>03</span>}>
@@ -88,7 +88,7 @@ export default async function ResourcesPage() {
         </Card>
         <Card title="4. Inspection & DBT Subsidy" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>04</span>}>
           <p style={{ fontSize: "14px" }}>
-            DISCOM inspects the plant, installs a bidirectional net meter, and issues a commissioning certificate. The central subsidy is deposited directly to your bank.
+            TNPDCL inspects the plant, fits a two-way net meter and issues a commissioning certificate. The central subsidy, and the state top-up where it applies, are paid straight to your bank.
           </p>
         </Card>
       </div>

@@ -12,7 +12,7 @@ function phaseNow(): Phase {
   return h >= 5 && h < 9 ? "dawn" : h >= 9 && h < 16.5 ? "day" : h >= 16.5 && h < 19.5 ? "dusk" : "night";
 }
 
-/** A row of Gujarati homes with rooftop solar, wind turbines and the sun. Tap the sun to move through the day. */
+/** A row of Tamil Nadu homes with rooftop solar, wind turbines and the sun. Tap the sun to move through the day. */
 const HOUSES: { x: number; w: number; h: number; lit?: boolean }[] = [
   { x: 205, w: 56, h: 40 },
   { x: 272, w: 70, h: 52, lit: true },

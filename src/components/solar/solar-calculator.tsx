@@ -10,7 +10,7 @@ import { forecastUrl, parseForecast } from "@/lib/weather/open-meteo";
 import { placeForPincode } from "@/lib/weather/places";
 import { callApi } from "@/lib/client-api";
 import { inr, inrRange, num, numRange } from "@/lib/format";
-import { ArrowRight, Sun } from "lucide-react";
+import { ArrowRight, Leaf, MapPin, Sun } from "lucide-react";
 
 /** Asks our server first, which caches. If it has no forecast, asks the forecast service directly from the browser. */
 async function loadWeather(pincode: string): Promise<Weather | null> {
@@ -31,12 +31,14 @@ async function loadWeather(pincode: string): Promise<Weather | null> {
   }
 }
 
+const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+
 interface Props {
   defaultMonthlyKwh?: number;
   defaultTariff?: number;
   defaultPincode?: string;
   signedIn: boolean;
-  /** Where to start the roof-measuring map (the household's city). */
+  /** Where to start the roof-measuring map (the household's town). */
   roofCentre?: [number, number];
 }
 
@@ -54,31 +56,38 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
   const [error, setError] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<SolarEstimate | null>(null);
   const [weather, setWeather] = useState<Weather | null>(null);
+  const [spot, setSpot] = useState<[number, number] | null>(null);
+  const [billing, setBilling] = useState<"tn" | "flat">("tn");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const { pincode, ...fields } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    const result = await callApi<{ estimate: SolarEstimate }>("/api/v1/solar", "POST", fields);
-    if (!result.ok) {
-      setPending(false);
-      return setError(result.error);
-    }
-    // Local sunshine is a bonus: a failed or empty lookup just leaves the insight out.
-    setWeather(null);
-    if (/^[1-9]\d{5}$/.test(pincode ?? "")) setWeather(await loadWeather(pincode));
+    const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const body: Record<string, string | number> = { roofAreaM2: fields.roofAreaM2, monthlyKwh: fields.monthlyKwh, shade: fields.shade };
+    if (billing === "flat") body.tariffInrPerKwh = fields.tariffInrPerKwh;
+    if (/^[1-9]\d{5}$/.test(fields.pincode ?? "")) body.pincode = fields.pincode;
+    if (spot) Object.assign(body, { lat: Math.round(spot[0] * 1e4) / 1e4, lon: Math.round(spot[1] * 1e4) / 1e4 });
+    const [result, w] = await Promise.all([
+      callApi<{ estimate: SolarEstimate }>("/api/v1/solar", "POST", body),
+      // Local sunshine is a bonus: a failed or empty lookup just leaves the insight out.
+      body.pincode ? loadWeather(String(body.pincode)) : Promise.resolve(null),
+    ]);
     setPending(false);
+    if (!result.ok) return setError(result.error);
+    setWeather(w);
     setEstimate(result.data.estimate);
     // Ticks the one-time "check rooftop solar" task for signed-in users
     if (signedIn) void callApi("/api/v1/tasks/solar-estimate/complete", "POST");
   }
 
+  const peak = estimate ? Math.max(1, ...estimate.monthlyKwh) : 1;
+
   return (
     <>
       {roofCentre ? (
         <div style={{ marginBottom: "22px" }}>
-          <RoofMeasure centre={roofCentre} onUse={fillRoofArea} />
+          <RoofMeasure centre={roofCentre} onUse={(area, where) => { fillRoofArea(area); setSpot(where); }} />
         </div>
       ) : null}
       <form onSubmit={submit} className="form" noValidate>
@@ -91,7 +100,7 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             step="any"
             required
             placeholder="e.g. 45"
-            hint="Shadow-free terrace or roof. 100 sq ft ≈ 9.3 m² · 500 sq ft ≈ 46.5 m²."
+            hint={spot ? "Measured on the map. Yield uses the sunshine record for your roof." : "Shadow-free terrace or roof. 100 sq ft ≈ 9.3 m² · 500 sq ft ≈ 46.5 m²."}
           />
           <Field
             label="Average monthly consumption (kWh)"
@@ -101,44 +110,56 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             step="any"
             defaultValue={defaultMonthlyKwh}
             required
-            placeholder="e.g. 350"
-            hint="Total units per month from your electricity bill."
+            placeholder="e.g. 250"
+            hint="Units per month. A TNPDCL bill covers two months, so halve it."
           />
         </div>
 
         <div className="form-grid">
-          <Field
-            label="Current electricity tariff (₹ / unit)"
-            name="tariffInrPerKwh"
-            type="number"
-            min={1}
-            max={30}
-            step="0.01"
-            defaultValue={defaultTariff ?? 6}
-            required
-            hint="Bill amount ÷ units. We do not assume a fixed DISCOM tariff for you."
-          />
           <div className="field">
-            <label htmlFor="shade">Roof shading conditions</label>
-            <select id="shade" name="shade" defaultValue="none">
-              <option value="none">Little to no shade (Full sun)</option>
-              <option value="partial">Partially shaded (Nearby trees / parapet)</option>
-              <option value="heavy">Heavily shaded (Surrounding tall buildings)</option>
+            <label htmlFor="billing">How you are billed</label>
+            <select id="billing" value={billing} onChange={(e) => setBilling(e.target.value as "tn" | "flat")}>
+              <option value="tn">TNPDCL home tariff (slabs + free units)</option>
+              <option value="flat">My own flat rate per unit</option>
             </select>
-            <small>Directly affects module generation yield.</small>
+            <small>{billing === "tn" ? "TNERC 2025 slabs with the state's 100 or 200 free units." : "Use this for a shop, a rented flat with a fixed rate, or another state."}</small>
           </div>
+          {billing === "flat" ? (
+            <Field label="Rate (₹ / unit)" name="tariffInrPerKwh" type="number" min={1} max={30} step="0.01" defaultValue={defaultTariff ?? 6} required hint="Bill amount ÷ units." />
+          ) : (
+            <div className="field">
+              <label htmlFor="shade">Roof shading</label>
+              <select id="shade" name="shade" defaultValue="none">
+                <option value="none">Little to no shade (full sun)</option>
+                <option value="partial">Partly shaded (trees, parapet)</option>
+                <option value="heavy">Heavily shaded (tall buildings)</option>
+              </select>
+              <small>Shade cuts how much of the roof can hold panels.</small>
+            </div>
+          )}
         </div>
 
         <div className="form-grid">
+          {billing === "flat" ? (
+            <div className="field">
+              <label htmlFor="shade">Roof shading</label>
+              <select id="shade" name="shade" defaultValue="none">
+                <option value="none">Little to no shade (full sun)</option>
+                <option value="partial">Partly shaded (trees, parapet)</option>
+                <option value="heavy">Heavily shaded (tall buildings)</option>
+              </select>
+              <small>Shade cuts how much of the roof can hold panels.</small>
+            </div>
+          ) : null}
           <Field
-            label="PIN code (optional)"
+            label="PIN code"
             name="pincode"
             inputMode="numeric"
             pattern="[1-9][0-9]{5}"
             maxLength={6}
             defaultValue={defaultPincode}
-            placeholder="e.g. 380015"
-            hint="Adds today's local sunshine and expected generation for Gujarat cities."
+            placeholder="e.g. 600040"
+            hint="Picks your town's sunshine record if you did not use the map, and adds today's forecast."
           />
         </div>
 
@@ -146,7 +167,7 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
 
         <div>
           <Button type="submit" disabled={pending} className="button-surya" style={{ minWidth: "220px" }}>
-            {pending ? "Running Feasibility Engine…" : "Calculate Rooftop Feasibility"} <ArrowRight size={16} />
+            {pending ? "Working it out…" : "Work out my solar"} <ArrowRight size={16} />
           </Button>
         </div>
       </form>
@@ -157,76 +178,74 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
                 <span className="badge" style={{ background: "var(--surya-50)", borderColor: "var(--surya-100)", color: "var(--surya-700)" }}>
-                  <Sun size={14} /> Feasible Rooftop Installation
+                  <Sun size={14} /> Worth it: {num(estimate.capacityKwp)} kW recommended
                 </span>
                 <span className="chip" style={{ fontSize: "12px" }}>
-                  PM Surya Ghar Subsidy: <strong>{inr(estimate.subsidyInr)}</strong>
+                  Subsidy: <strong>{inr(estimate.subsidyInr + estimate.stateTopUpInr)}</strong>
+                  {estimate.stateTopUpInr ? ` (${inr(estimate.subsidyInr)} central + ${inr(estimate.stateTopUpInr)} Tamil Nadu)` : ""}
                 </span>
+              </div>
+
+              <div className="solar-bill">
+                <div><small>Your two-month bill now</small><b>{inr(estimate.billNowInr)}</b></div>
+                <ArrowRight size={20} aria-hidden="true" />
+                <div className="after"><small>With {num(estimate.capacityKwp)} kW of solar</small><b>{inr(estimate.billAfterInr)}</b></div>
               </div>
 
               <div className="stats">
                 <Stat
-                  label="Recommended System Size"
-                  value={`${num(estimate.capacityKwp)} kWp`}
-                  note={estimate.limitedBy === "roof" ? "Limited by available roof area" : "Sized to 100% of your usage"}
+                  label="Recommended size"
+                  value={`${num(estimate.capacityKwp)} kW`}
+                  note={estimate.capacityKwp < estimate.maxFitKwp ? `Fastest payback. Up to ${num(estimate.maxFitKwp)} kW fits.` : estimate.limitedBy === "roof" ? "As much as your roof allows" : "Covers all your use"}
                 />
-                <Stat
-                  label="Estimated Annual Generation"
-                  value={`${numRange(estimate.annualKwh)} kWh`}
-                  note="Typical Gujarat yield assumption"
-                />
-                <Stat
-                  label="Annual Electricity Bill Savings"
-                  value={inrRange(estimate.annualSavingsInr)}
-                  tone="good"
-                  note="Based on your inputted tariff"
-                />
-                <Stat
-                  label="Simple Payback Period"
-                  value={`${numRange(estimate.paybackYears)} yrs`}
-                  note={`After ${inr(estimate.subsidyInr)} government subsidy`}
-                  tone="good"
-                />
+                <Stat label="Units a year" value={`${numRange(estimate.annualKwh)}`} note={`${num(estimate.yieldPerKwp)} units per kW at your spot`} />
+                <Stat label="Saved a year" value={inrRange(estimate.annualSavingsInr)} tone="good" note={estimate.tariffLabel} />
+                <Stat label="Pays for itself in" value={`${numRange(estimate.paybackYears)} yrs`} note={`Then about ${inr(estimate.lifetimeSavingsInr)} saved over 25 years`} tone="good" />
               </div>
+
+              <div className="solar-months" aria-label="Expected units each month">
+                {estimate.monthlyKwh.map((m, i) => (
+                  <div key={i} className="solar-month" title={`${m} units`}>
+                    <i style={{ height: `${Math.max(6, (m / peak) * 100)}%` }} />
+                    <span>{MONTHS[i]}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="muted" style={{ fontSize: "12.5px", margin: "4px 0 0" }}><MapPin size={12} aria-hidden="true" /> {estimate.yieldLabel}. Monsoon months (June to November) make less.</p>
 
               {weather ? (
                 <div className="callout surya" style={{ margin: "16px 0 0" }}>
-                  <strong>Local solar insight, {weather.city}:</strong> with about {weather.today.sunshineHours} hours of sun forecast today, a{" "}
-                  {num(estimate.capacityKwp)} kWp system would generate roughly{" "}
-                  <strong>{solarYieldTodayKwh(estimate.capacityKwp, weather.today.radiationKwhM2)} kWh today</strong> (planning estimate from the day&apos;s forecast radiation,
-                  weather data by Open-Meteo.com).
+                  <strong>Today in {weather.city}:</strong> about {weather.today.sunshineHours} hours of sun forecast, so {num(estimate.capacityKwp)} kW would make roughly{" "}
+                  <strong>{solarYieldTodayKwh(estimate.capacityKwp, weather.today.radiationKwhM2)} units today</strong> (forecast by Open-Meteo.com).
                 </div>
               ) : null}
 
               <div style={{ background: "var(--sand-50)", border: "1px solid var(--sand-200)", borderRadius: "14px", padding: "18px 22px", margin: "16px 0 20px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                   <div>
-                    <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>Turnkey Gross Cost:</span>{" "}
-                    <strong>{inrRange(estimate.costInr)}</strong>
+                    <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>Installed cost:</span> <strong>{inrRange(estimate.costInr)}</strong>
                     <span style={{ margin: "0 10px", color: "var(--sand-300)" }}>|</span>
-                    <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>Net Cost to Citizen:</span>{" "}
-                    <strong style={{ color: "var(--forest-800)", fontFamily: "JetBrains Mono, monospace" }}>
-                      {inrRange(estimate.netCostInr)}
-                    </strong>
+                    <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>You pay after subsidy:</span>{" "}
+                    <strong style={{ color: "var(--forest-800)", fontFamily: "JetBrains Mono, monospace" }}>{inrRange(estimate.netCostInr)}</strong>
                   </div>
-                  <div>
-                    <span className="chip" style={{ background: "var(--forest-50)", color: "var(--forest-800)" }}>
-                      Avoids ~{numRange(estimate.co2AvoidedKgPerYear)} kg CO₂e / year
-                    </span>
-                  </div>
+                  <span className="chip" style={{ background: "var(--forest-50)", color: "var(--forest-800)" }}>
+                    <Leaf size={12} aria-hidden="true" /> Cuts ~{numRange(estimate.co2AvoidedKgPerYear)} kg CO₂ a year
+                  </span>
                 </div>
               </div>
             </>
+          ) : estimate.reason === "bill-already-free" ? (
+            <div className="callout" style={{ marginBottom: "16px" }}>
+              <strong>Your bill is already free.</strong> At this use the state&apos;s free units cover everything, so solar would not save you money. Cutting carbon is still worth it: see your biggest cuts on the Footprint page.
+            </div>
           ) : (
             <div className="callout surya" style={{ marginBottom: "16px" }}>
-              <strong>Not viable for grid-connected solar:</strong> System size would be below the 1 kWp minimum threshold under current DISCOM interconnection standards.
+              <strong>Too small for grid-connected solar:</strong> this roof and use fit under 1 kW, which is usually below what installers and TNPDCL connect.
             </div>
           )}
 
           <div style={{ marginTop: "16px" }}>
-            <h3 style={{ fontSize: "15px", color: "var(--forest-900)", marginBottom: "6px" }}>
-              Estimation Assumptions & Regulatory Caveats:
-            </h3>
+            <h3 style={{ fontSize: "15px", color: "var(--forest-900)", marginBottom: "6px" }}>Where the numbers come from</h3>
             <ul className="notes">
               {estimate.notes.map((n) => (
                 <li key={n}>{n}</li>

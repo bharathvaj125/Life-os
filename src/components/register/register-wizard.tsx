@@ -112,7 +112,7 @@ export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
             <span>List your business for citizens to find and see how much rooftop demand there is in your area.</span>
           </button>
         </div>
-        <p className="muted" style={{ marginTop: "22px" }}>GEDA administrators sign in from the welcome screen with their access code.</p>
+        <p className="muted" style={{ marginTop: "22px" }}>TEDA administrators sign in from the welcome screen with their access code.</p>
       </div>
     );
   }

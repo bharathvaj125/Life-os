@@ -76,7 +76,7 @@ describe("quote validation", () => {
 describe("public directory", () => {
   const entries = buildPublicDirectory("2026-11-14T00:00:00.000Z");
   it("has only entries that point at their own source and invent no contact details", () => {
-    expect(entries.length).toBeGreaterThanOrEqual(6);
+    expect(entries.length).toBeGreaterThanOrEqual(4);
     for (const e of entries) {
       expect(e.isSample).toBe(false);
       expect(e.sourceUrl).toMatch(/^https:\/\//);
@@ -85,9 +85,9 @@ describe("public directory", () => {
       expect(e.ownerUserId).toBeUndefined();
     }
   });
-  it("includes the four electricity companies and GEDA", () => {
+  it("includes the Tamil Nadu electricity company, energy agency and regulator", () => {
     const ids = entries.map((e) => e.id);
-    for (const id of ["public-pgvcl", "public-dgvcl", "public-mgvcl", "public-ugvcl", "public-geda"]) expect(ids).toContain(id);
+    for (const id of ["public-tnpdcl", "public-teda", "public-tnerc"]) expect(ids).toContain(id);
   });
 });
 

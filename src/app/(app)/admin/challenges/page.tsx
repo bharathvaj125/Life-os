@@ -25,7 +25,7 @@ export default async function AdminChallengesPage() {
     <>
       <p className="eyebrow">State Administrator · Challenges</p>
       <h1>Community goals and their progress</h1>
-      <p className="intro">Every neighbourhood and Gujarat-wide goal, with how far the members have got. Totals only: no household is named.</p>
+      <p className="intro">Every neighbourhood and Tamil Nadu-wide goal, with how far the members have got. Totals only: no household is named.</p>
 
       <section className="stats" aria-label="Challenge totals">
         <div className="stat">
@@ -44,7 +44,7 @@ export default async function AdminChallengesPage() {
         {rows.map(({ c, p }) => (
           <Card key={c.id} title={c.title} icon={<Trophy size={20} className="card-icon" style={{ margin: 0 }} />}>
             <div className="badge-row">
-              <span className="chip">{c.regionPrefix ? c.region : "Gujarat"}</span>
+              <span className="chip">{c.regionPrefix ? c.region : "Tamil Nadu"}</span>
               <span className="chip"><Users size={12} aria-hidden="true" /> {p.members} {p.members === 1 ? "member" : "members"}</span>
               {c.endsOn < today ? <span className="chip warn">Finished</span> : null}
             </div>

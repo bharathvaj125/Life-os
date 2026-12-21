@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ImpactChart } from "@/components/charts/impact-chart";
+import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { FootprintForm } from "@/components/forms/footprint-form";
 import { Card } from "@/components/ui/card";
 import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
@@ -15,7 +15,9 @@ import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
 import { OdometerUpload } from "@/components/odometer/odometer-upload";
 import { getOdometerView } from "@/services/odometer";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Gauge, Landmark, Leaf, ScanLine, Sparkles } from "lucide-react";
+import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/best-cuts";
+import { inr } from "@/lib/format";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Gauge, Landmark, Leaf, ScanLine, Sparkles, TrendingDown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
@@ -31,6 +33,17 @@ export default async function FootprintPage() {
     baselineKg && latest && snapshots.length > 1
       ? Math.round(((latest.totalKg - baselineKg) / baselineKg) * 1000) / 10
       : null;
+
+  const cuts = bestCuts({
+    equipment: eq,
+    roofAccess: user.roofAccess,
+    householdSize: user.householdSize,
+    monthlyKwh: latest?.electricityKwh ?? 0,
+    lpgCylinders: latest?.lpgCylinders ?? 0,
+    carKm: latest?.carKm ?? 0,
+    bikeKm: latest?.bikeKm ?? 0,
+  }).slice(0, 6);
+  const cutTotal = cuts.reduce((t, c) => t + c.kgPerYear, 0);
 
   return (
     <>
@@ -62,6 +75,38 @@ export default async function FootprintPage() {
           </div>
         </div>
       ) : null}
+
+      <Card title="Your biggest carbon cuts" id="best-cuts" className="card-accent-green" icon={<TrendingDown size={20} className="card-icon" style={{ margin: 0 }} />}>
+        {latest ? (
+          <>
+            <p className="muted" style={{ margin: "0 0 12px" }}>
+              Worked out from your own units, vehicles and appliances, biggest first. Together these could cut up to about <strong>{num(cutTotal)} kg of CO₂ a year</strong> (some overlap, so the real total is a little lower)
+              {latest.totalKg ? `, against ${num(Math.round(latest.totalKg * 12))} kg a year now` : ""}. Checked changes earn green points: about one per kg.
+            </p>
+            <ol className="cuts">
+              {cuts.map((c) => (
+                <li key={c.id}>
+                  <div className="cut-main">
+                    <strong>{c.title}</strong>
+                    <p>{c.how}</p>
+                    <small>{c.assumption}{c.upfrontInr ? ` Costs about ${inr(c.upfrontInr.low)}–${inr(c.upfrontInr.high)}.` : " Free."}</small>
+                  </div>
+                  <div className="cut-side">
+                    <b>−{num(c.kgPerYear)} kg</b>
+                    <span>CO₂ a year</span>
+                    <span>{c.inrPerYear > 0 ? `saves ${inr(c.inrPerYear)} a year` : "bill already in free units"}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
+              Why no induction stove on this list? On today&apos;s grid a cylinder&apos;s worth of induction cooking makes about {INDUCTION_GRID_KG_PER_CYLINDER} kg of CO₂ against 42 kg from the LPG, so it only helps with your own solar.
+            </p>
+          </>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>Add your first month below and this shows the changes that would cut the most CO₂ for your home.</p>
+        )}
+      </Card>
 
       <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
         <OfficialBill />

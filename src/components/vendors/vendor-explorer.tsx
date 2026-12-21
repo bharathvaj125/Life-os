@@ -98,7 +98,7 @@ export function VendorExplorer({ vendors, home, initialService }: Props) {
     const found = await findPlace(q);
     setSearching(false);
     if (!found) {
-      setNote("We could not find that place. Try a 6-digit PIN code or the name of a city in Gujarat.");
+      setNote("We could not find that place. Try a 6-digit PIN code or the name of a town in Tamil Nadu.");
       return;
     }
     setPlace(found);
@@ -138,7 +138,7 @@ export function VendorExplorer({ vendors, home, initialService }: Props) {
         </div>
         <div className="field">
           <label htmlFor="v-place">PIN code or place</label>
-          <input id="v-place" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 380009 or Rajkot" maxLength={60} inputMode="search" />
+          <input id="v-place" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. 641018 or Madurai" maxLength={60} inputMode="search" />
         </div>
         <div className="field">
           <label htmlFor="v-radius">How far</label>

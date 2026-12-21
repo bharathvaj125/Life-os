@@ -23,12 +23,12 @@ const may = new Date("2026-05-13T05:30:00.000Z");
 const ids = (w: Weather | null | undefined, now = nov) => generateNudges({ householdSize: 4, snapshots: [snapshot], now, weather: w }).map((n) => n.id);
 
 describe("pin code to place", () => {
-  it("maps Gujarat PIN prefixes to a city", () => {
-    expect(placeForPincode("380015")?.city).toBe("Ahmedabad");
-    expect(placeForPincode("395003")?.city).toBe("Surat");
-    expect(placeForPincode(" 382010 ")?.city).toBe("Gandhinagar");
+  it("maps Tamil Nadu PIN prefixes to a town", () => {
+    expect(placeForPincode("600040")?.city).toBe("Chennai");
+    expect(placeForPincode("641018")?.city).toBe("Coimbatore");
+    expect(placeForPincode(" 625020 ")?.city).toBe("Madurai");
   });
-  it("returns null outside Gujarat", () => {
+  it("returns null outside Tamil Nadu", () => {
     expect(placeForPincode("110001")).toBeNull();
     expect(placeForPincode("560001")).toBeNull();
   });

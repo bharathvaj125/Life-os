@@ -17,18 +17,18 @@ const task = (id: string) => {
 
 describe("map positions", () => {
   it("places a listing near its city centre and never exactly on it", () => {
-    const centre = areaCentre("380");
-    const spot = locateByPincode("380015", "vendor-1");
+    const centre = areaCentre("600");
+    const spot = locateByPincode("600040", "vendor-1");
     expect(centre).not.toBeNull();
     expect(spot).not.toBeNull();
     expect(Math.abs(spot![0] - centre![0])).toBeLessThanOrEqual(0.02);
     expect(Math.abs(spot![1] - centre![1])).toBeLessThanOrEqual(0.02);
   });
   it("is repeatable for one key and spreads different keys apart", () => {
-    expect(locateByPincode("380015", "a")).toEqual(locateByPincode("380015", "a"));
-    expect(locateByPincode("380015", "a")).not.toEqual(locateByPincode("380015", "b"));
+    expect(locateByPincode("600040", "a")).toEqual(locateByPincode("600040", "a"));
+    expect(locateByPincode("600040", "a")).not.toEqual(locateByPincode("600040", "b"));
   });
-  it("returns null for a PIN code outside Gujarat", () => {
+  it("returns null for a PIN code outside Tamil Nadu", () => {
     expect(locateByPincode("110001", "a")).toBeNull();
     expect(areaCentre("110")).toBeNull();
   });
@@ -76,7 +76,7 @@ describe("weather rule for the AC task", () => {
 describe("photo-proof tasks", () => {
   it("are flagged, one-time and worth more than a daily habit", () => {
     const proofTasks = TASKS.filter((t) => t.proof === "photo");
-    expect(proofTasks.map((t) => t.id).sort()).toEqual(["bee-appliance", "led-swap", "solar-installed"]);
+    expect(proofTasks.map((t) => t.id).sort()).toEqual(["bee-appliance", "bldc-fan", "led-swap", "solar-installed", "solar-water-heater"]);
     for (const t of proofTasks) expect(t.cadence).toBe("once");
   });
   it("shows the solar-installed task only to homes that have rooftop solar", () => {

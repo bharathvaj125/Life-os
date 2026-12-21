@@ -13,7 +13,7 @@ const SQFT_PER_M2 = 10.7639;
  * worked out for you. It is an outline drawn by the person, not automatic roof detection, so it is only as good as
  * the picture and the corners they choose. The imagery is Esri World Imagery and may be older than the building.
  */
-export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse: (areaM2: number) => void }) {
+export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse: (areaM2: number, where: [number, number]) => void }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
   const lib = useRef<typeof import("leaflet") | null>(null);
@@ -129,13 +129,13 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
         <div className="toolbar">
           <button type="button" className="button button-outline" onClick={undo} disabled={corners === 0}><Undo2 size={15} aria-hidden="true" /> Undo</button>
           <button type="button" className="button button-outline" onClick={clear} disabled={corners === 0}><Trash2 size={15} aria-hidden="true" /> Clear</button>
-          <button type="button" className="button button-surya" disabled={area < 5} onClick={() => { onUse(Math.round(area * 10) / 10); setUsed(true); }}>
+          <button type="button" className="button button-surya" disabled={area < 5} onClick={() => { const pts = markers.current.map((m) => m.getLatLng()); onUse(Math.round(area * 10) / 10, [pts.reduce((t, p) => t + p.lat, 0) / pts.length, pts.reduce((t, p) => t + p.lng, 0) / pts.length]); setUsed(true); }}>
             {used ? "Added to the estimate" : "Use this roof area"}
           </button>
         </div>
       </div>
       <p className="muted" style={{ fontSize: "12.5px", margin: 0 }}>
-        You draw the outline yourself, so the area is only as accurate as the picture and your corners. Satellite images can be a few years old. The estimate below applies its own allowance for shade and obstacles.
+        You draw the outline yourself, so the area is only as accurate as the picture and your corners. Satellite images can be a few years old. The estimate below applies its own allowance for shade and obstacles, and uses the sunshine record for this exact spot.
       </p>
     </div>
   );

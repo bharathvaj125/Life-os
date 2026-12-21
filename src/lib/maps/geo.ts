@@ -40,14 +40,14 @@ const isPin = (q: string) => /^[1-9]\d{5}$/.test(q.trim());
 
 /**
  * Finds a PIN code or a place name. Uses OpenStreetMap's Nominatim from the browser (free, no key, light use
- * only), and falls back to the city centre we know for Gujarat PIN prefixes, so a PIN always lands somewhere.
+ * only), and falls back to the town centre we know for Tamil Nadu PIN prefixes, so a PIN always lands somewhere.
  */
 export async function findPlace(query: string, signal?: AbortSignal): Promise<Place | null> {
   const q = query.trim();
   if (!q) return null;
   const params = new URLSearchParams({ format: "json", limit: "1", countrycodes: "in" });
   if (isPin(q)) params.set("postalcode", q);
-  else params.set("q", /gujarat/i.test(q) ? q : `${q}, Gujarat`);
+  else params.set("q", /tamil\s*nadu|puducherry/i.test(q) ? q : `${q}, Tamil Nadu`);
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal, headers: { "accept-language": "en" } });
     if (res.ok) {
@@ -75,9 +75,9 @@ export interface OsmBusiness {
   osmUrl: string;
 }
 
-/** What to look for on OpenStreetMap for each service. Names in Gujarat often use "solar", "surya" or "urja". */
+/** What to look for on OpenStreetMap for each service. Names in Tamil Nadu often use "solar", "surya", "sun" or "power"; "urja" is kept for national brands. */
 function overpassFilters(service: string): string[] {
-  const solar = '["name"~"solar|surya|urja|photovoltaic",i]';
+  const solar = '["name"~"solar|surya|suriya|urja|photovoltaic",i]';
   switch (service) {
     case "ev-charging":
       return ['["amenity"="charging_station"]'];

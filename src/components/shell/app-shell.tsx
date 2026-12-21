@@ -43,7 +43,7 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
 
       <footer className="container footer" style={{ paddingTop: 0, borderTop: 0 }}>
         <div>
-          <strong>LiFE-OS</strong> · Mission LiFE · HackCult 2026 · HC26-GEDA01
+          <strong>LiFE-OS</strong> · Mission LiFE · AVISHKAAR Season 4 · Tamil Nadu
           <div style={{ marginTop: "4px", fontSize: "12px" }}>
             Grid factor: CEA national average, FY 2024-25. Solar: planning estimates using PM Surya Ghar subsidy slabs. Estimates, not audited figures.
           </div>

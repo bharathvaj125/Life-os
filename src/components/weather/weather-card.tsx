@@ -9,7 +9,7 @@ export function WeatherCard({ weather }: { weather: Weather | null }) {
     return (
       <Card title="Today's weather" icon={<CloudSun size={20} className="card-icon" style={{ margin: 0 }} />}>
         <p className="muted" style={{ margin: 0 }}>
-          Live weather is not available right now. It covers Gujarat PIN codes and needs an internet connection. Everything else works without it.
+          Live weather is not available right now. It covers Tamil Nadu PIN codes and needs an internet connection. Everything else works without it.
         </p>
       </Card>
     );

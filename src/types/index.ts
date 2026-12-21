@@ -2,7 +2,7 @@ export type Cadence = "daily" | "weekly" | "once";
 export type TaskCategory = "energy" | "mobility" | "cooking" | "community";
 export type VerificationTier = "self_reported" | "bill_verified" | "smart_meter";
 
-/** Who is signed in. Each role sees only its own screens: households, installers, and GEDA administrators. */
+/** Who is signed in. Each role sees only its own screens: households, installers, and TEDA administrators. */
 export type Role = "citizen" | "installer" | "admin";
 export type HomeType = "apartment" | "independent" | "row-house";
 export type Ownership = "owner" | "tenant";

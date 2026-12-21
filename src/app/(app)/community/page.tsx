@@ -20,7 +20,7 @@ export default async function CommunityPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <p className="eyebrow">Community & leaderboards</p>
-          <h1>Community Action Across Gujarat</h1>
+          <h1>Community Action Across Tamil Nadu</h1>
           <p className="intro" style={{ marginBottom: "16px" }}>
             Collective sustainability goals for your neighborhood and district. Individual mindful habits combine into measurable megawatt-hours saved and tons of carbon avoided.
           </p>
@@ -30,7 +30,7 @@ export default async function CommunityPage() {
       <div style={{ marginBottom: "28px" }}>
         <h2 className="section-title" style={{ marginTop: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
           <span>Active Ward & Statewide Challenges</span>
-          <TermHelp customTitle="Community Challenges" customText="Shared environmental targets for your PIN area or Gujarat state. Every micro-action and solar install counts toward the collective goal." />
+          <TermHelp customTitle="Community Challenges" customText="Shared environmental targets for your PIN area or all of Tamil Nadu. Every micro-action and solar install counts toward the collective goal." />
         </h2>
       </div>
 

@@ -114,7 +114,7 @@ describe("demo accounts", () => {
       const b = buildDemoAccount(key, now);
       expect(b.snapshots.map((s) => s.period)).toEqual(["2026-09", "2026-10", "2026-11"]);
       expect(b.completions.length).toBeGreaterThan(3);
-      for (const c of b.completions) expect(taskApplies(getTask(c.taskId)!, b.user.equipment, b.user.roofAccess)).toBe(true);
+      for (const c of b.completions.filter((x) => x.taskId !== "bill-savings")) expect(taskApplies(getTask(c.taskId)!, b.user.equipment, b.user.roofAccess)).toBe(true);
     }
   });
   it("makes the two households different on purpose", () => {

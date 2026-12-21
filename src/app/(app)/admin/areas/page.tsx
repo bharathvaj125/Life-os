@@ -25,7 +25,7 @@ export default async function AdminAreasPage() {
       <p className="eyebrow">State Administrator · Areas</p>
       <h1>Citizen Engagement by Postal Ward</h1>
       <p className="intro">
-        Aggregated by 3-digit PIN code prefixes (for example 380xxx Ahmedabad, 395xxx Surat). In line with digital privacy guidelines, areas with fewer than {s.k} participating households are suppressed, so no household can be picked out.
+        Aggregated by 3-digit PIN code prefixes (for example 600xxx Chennai, 641xxx Coimbatore). In line with digital privacy guidelines, areas with fewer than {s.k} participating households are suppressed, so no household can be picked out.
       </p>
 
       {areaMarkers.length ? (

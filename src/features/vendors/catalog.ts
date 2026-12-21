@@ -15,8 +15,8 @@ export const serviceLabel = (id: VendorService) => VENDOR_SERVICES.find((s) => s
 /** Official places to check a rooftop solar installer before paying anyone. */
 export const OFFICIAL_VENDOR_CHECKS = [
   { title: "PM Surya Ghar national portal", note: "Registered and empanelled installers by state and district.", url: "https://pmsuryaghar.gov.in/" },
-  { title: "PGVCL rooftop solar", note: "Empanelled vendor lists and procedure for Saurashtra and Kutch.", url: "https://pgvcl.com/solar_rooftop" },
-  { title: "GEDA", note: "State agency for renewable energy programmes in Gujarat.", url: "https://geda.gujarat.gov.in/" },
+  { title: "TNPDCL", note: "Tamil Nadu's electricity company: rooftop solar and net-meter applications, tariff and bills.", url: "https://www.tnpdcl.org/en/tnpdcl/" },
+  { title: "TEDA", note: "Tamil Nadu Energy Development Agency: state renewable energy programmes and the rooftop subsidy.", url: "https://teda.in/" },
 ];
 
 export const VERIFY_STEPS = [

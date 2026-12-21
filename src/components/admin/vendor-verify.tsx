@@ -53,7 +53,7 @@ function Row({ item, canReview }: { item: VerifyItem; canReview: boolean }) {
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "end" }}>
           <div className="field" style={{ flex: "1 1 260px" }}>
             <label htmlFor={`vn-${item.id}`}>Where did you find them?</label>
-            <input id={`vn-${item.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. On the PGVCL list, ID matches, 14 Nov" />
+            <input id={`vn-${item.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. On the TEDA list, ID matches, 14 Nov" />
           </div>
           <Button type="button" disabled={pending || !canReview || note.trim().length < 5} onClick={() => run(() => callApi(`/api/v1/admin/vendors/${item.id}/verify`, "POST", { note }))}>Mark as checked</Button>
         </div>

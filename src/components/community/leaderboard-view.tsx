@@ -2,10 +2,10 @@
 
 import { useState, useMemo } from "react";
 import type { LeaderRow } from "@/services/community";
-import { GUJARAT_DISTRICT_LIST, regionLabel } from "@/lib/calculations/aggregate";
+import { DISTRICT_LIST, regionLabel } from "@/lib/calculations/aggregate";
 import { num } from "@/lib/format";
 import { TermHelp } from "@/components/ui/term-help";
-import { BadgeCheck, MapPin, Search, ShieldCheck, Trophy, Users } from "lucide-react";
+import { BadgeCheck, Leaf, MapPin, Search, ShieldCheck, Trophy, Users } from "lucide-react";
 import { ScoreGuide } from "@/components/community/score-guide";
 import { MIN_DISTRICT_HOUSEHOLDS, type DistrictScore } from "@/lib/calculations/ranking";
 
@@ -63,8 +63,39 @@ function DistrictBoard({ districts, onOpen }: { districts: DistrictRow[]; onOpen
   );
 }
 
+/** Households ranked by how far they have cut their own CO₂, as a share, so a small flat can beat a big house. */
+function CarbonBoard({ rows }: { rows: LeaderRow[] }) {
+  const ranked = rows.filter((r) => r.carbonScore !== null).sort((a, b) => (b.carbonScore ?? 0) - (a.carbonScore ?? 0) || (b.cutKg ?? 0) - (a.cutKg ?? 0));
+  const waiting = rows.filter((r) => r.carbonScore === null);
+  if (ranked.length === 0) return <p className="muted">Nobody has two months logged yet, so no one can be compared with their own start.</p>;
+  const top = Math.max(1, ...ranked.map((r) => Math.abs(r.cutPct ?? 0)));
+  return (
+    <div className="district-board">
+      <ol className="district-list">
+        {ranked.slice(0, 20).map((r, i) => (
+          <li key={`${r.displayName}-${r.pincodePrefix}`} className={`district-row${r.isYou ? " yours" : ""}${i === 0 ? " first" : ""}`}>
+            <span className="district-rank">{i === 0 ? <Leaf size={16} aria-hidden="true" /> : i + 1}</span>
+            <div className="district-main">
+              <div className="district-top">
+                <strong>{r.displayName}</strong>
+                {r.isYou ? <span className="chip surya" style={{ fontSize: "11px" }}>You</span> : null}
+                {r.verificationTier !== "self_reported" ? <span className="chip" style={{ fontSize: "11px" }}><BadgeCheck size={11} aria-hidden="true" /> Bill checked</span> : <span className="chip warn" style={{ fontSize: "11px" }}>Typed: half weight</span>}
+                <span className="district-meta"><MapPin size={12} aria-hidden="true" /> {r.region}</span>
+              </div>
+              <div className="district-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (Math.max(0, r.cutPct ?? 0) / top) * 100)}%` }} /></div>
+              <span className="district-sub">{(r.cutKg ?? 0) >= 0 ? `${num(r.cutKg ?? 0)} kg CO₂ a month below their own start` : `${num(Math.abs(r.cutKg ?? 0))} kg CO₂ a month above their own start`}</span>
+            </div>
+            <div className="district-score"><b>{(r.cutPct ?? 0) > 0 ? "−" : "+"}{num(Math.abs(r.cutPct ?? 0))}%</b><small>vs own start</small></div>
+          </li>
+        ))}
+      </ol>
+      {waiting.length > 0 ? <p className="muted district-wait">{waiting.length} household{waiting.length === 1 ? "" : "s"} need a second month before they can be compared.</p> : null}
+    </div>
+  );
+}
+
 export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: LeaderboardViewProps) {
-  const [view, setView] = useState<"districts" | "people">("districts");
+  const [view, setView] = useState<"carbon" | "districts" | "people">("carbon");
   const [scope, setScope] = useState<Scope>("local");
   const [tier, setTier] = useState<Tier>("all");
   const [search, setSearch] = useState("");
@@ -91,7 +122,7 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
 
   const currentLabel =
     scope === "all"
-      ? "Across All Gujarat"
+      ? "Across Tamil Nadu"
       : scope === "local"
       ? `My Area (${userRegion} · ${userPrefix}xxx)`
       : `${regionLabel(scope)} District (${scope}xxx)`;
@@ -99,15 +130,18 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
   return (
     <div style={{ background: "var(--card-bg)", border: "1.5px solid var(--sand-200)", borderRadius: "18px", padding: "24px", boxShadow: "0 4px 20px -2px rgba(11, 37, 25, 0.05)" }}>
       <div className="lb-toggle" role="tablist" aria-label="What to rank">
+        <button type="button" role="tab" aria-selected={view === "carbon"} className={view === "carbon" ? "on" : ""} onClick={() => setView("carbon")}><Leaf size={14} aria-hidden="true" /> Carbon cut</button>
         <button type="button" role="tab" aria-selected={view === "districts"} className={view === "districts" ? "on" : ""} onClick={() => setView("districts")}><Trophy size={14} aria-hidden="true" /> Districts</button>
         <button type="button" role="tab" aria-selected={view === "people"} className={view === "people" ? "on" : ""} onClick={() => setView("people")}><Users size={14} aria-hidden="true" /> People</button>
       </div>
       <p className="lb-how">
-        <strong>How the score works.</strong> Points that an administrator approved from a photo, that the app saw happen, or that come from a scanned bill count in full. Tick-box habits nobody can check count for only a quarter, or half once your bill has been scanned. So proof beats promises.
+        <strong>How the boards work.</strong> The carbon board compares each home with its own start, as a share, so a small flat can beat a big house; checked bills count in full and typed figures half. Points that an administrator approved from a photo, that the app saw happen, or that come from a scanned bill count in full. Tick-box habits nobody can check count for only a quarter, or half once your bill has been scanned. So proof beats promises.
       </p>
       <ScoreGuide />
 
-      {view === "districts" ? (
+      {view === "carbon" ? (
+        <CarbonBoard rows={allRows} />
+      ) : view === "districts" ? (
         <DistrictBoard districts={districts} onOpen={(prefix) => { setScope(prefix); setView("people"); }} />
       ) : (
       <>
@@ -135,9 +169,9 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
             }}
           >
             <option value="local">📍 My Area ({userRegion})</option>
-            <option value="all">🌐 All Gujarat (Statewide)</option>
-            <optgroup label="Gujarat Districts">
-              {GUJARAT_DISTRICT_LIST.map((d) => (
+            <option value="all">🌐 All Tamil Nadu (statewide)</option>
+            <optgroup label="Tamil Nadu districts">
+              {DISTRICT_LIST.map((d) => (
                 <option key={d.prefix} value={d.prefix}>
                   {d.name} ({d.prefix}xxx)
                 </option>

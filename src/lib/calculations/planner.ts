@@ -61,7 +61,7 @@ export const newPlanItem = (c: Pick<CatalogueItem, "name" | "kw" | "hours" | "da
   to: 23,
 });
 
-// ---------- Gujarat residential tariff ----------
+// ---------- Tamil Nadu domestic tariff ----------
 
 export interface Slab {
   /** Cumulative upper limit of the slab in units a month. The last slab uses Infinity. */
@@ -71,27 +71,29 @@ export interface Slab {
 
 export interface Tariff {
   slabs: Slab[];
-  /** Fuel and power purchase cost adjustment, rupees per unit. DISCOMs change this every quarter. */
+  /** Fuel and power purchase cost adjustment, rupees per unit. Zero on Tamil Nadu domestic bills today. */
   fuelAdjInrPerKwh: number;
   /** Electricity duty as a percentage of the energy charges. */
   dutyPct: number;
 }
 
 /**
- * Typical Gujarat residential energy charges for the four DISCOMs (UGVCL, DGVCL, MGVCL, PGVCL): 0-50, 50-100 and
- * 100-250 units, then everything above 250. The fuel adjustment moves every quarter and Torrent Power areas
- * (Ahmedabad, Gandhinagar, Surat) differ a little, so these are planning values and the user can edit each one.
- * The fixed monthly charge is left out on purpose: moving an appliance to another hour never changes it.
+ * Tamil Nadu domestic (LT I-A) energy charges per month, from TNERC Tariff Order No. 6 of 2025, which lists each slab
+ * "per month or for two months" (0-200, 201-250, 251-300, 301-400, 401-500 and above 500 units a month). There is no
+ * fixed charge. Free units do not matter here: moving an appliance to another hour never changes how many units a
+ * home uses, so the planner only needs the rate of the last units bought.
  */
-export const GUJARAT_TARIFF: Tariff = {
+export const TN_TARIFF: Tariff = {
   slabs: [
-    { upTo: 50, rate: 3.05 },
-    { upTo: 100, rate: 3.5 },
-    { upTo: 250, rate: 4.15 },
-    { upTo: Infinity, rate: 5.2 },
+    { upTo: 200, rate: 4.95 },
+    { upTo: 250, rate: 6.65 },
+    { upTo: 300, rate: 8.8 },
+    { upTo: 400, rate: 9.95 },
+    { upTo: 500, rate: 11.05 },
+    { upTo: Infinity, rate: 12.15 },
   ],
-  fuelAdjInrPerKwh: 2.35,
-  dutyPct: 15,
+  fuelAdjInrPerKwh: 0,
+  dutyPct: 0,
 };
 
 /** Energy bill in rupees for a month's units, before the fixed charge. */
@@ -118,7 +120,7 @@ export function applianceCost(kwhPerMonth: number, monthlyUnits: number, t: Tari
 // ---------- Time-of-day pricing (optional) ----------
 
 export interface TimeOfDay {
-  /** Extra rupees per unit used in the 6-10 PM peak. Zero for an ordinary Gujarat home meter. */
+  /** Extra rupees per unit used in the 6-10 PM peak. Zero for an ordinary Tamil Nadu home meter. */
   peakExtraInr: number;
   /** Rupees per unit knocked off in the 10 AM-3 PM solar hours. */
   solarRebateInr: number;

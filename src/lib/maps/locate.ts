@@ -12,7 +12,7 @@ function hash(s: string): number {
 /**
  * Where to draw something on the map from its PIN code. We only know the city centre for a PIN prefix, so
  * listings in one city would sit on top of each other. A small repeatable offset (about 2 km) spreads them out
- * without pretending to know a street address. Null for PIN codes outside Gujarat.
+ * without pretending to know a street address. Null for PIN codes outside Tamil Nadu.
  */
 export function locateByPincode(pincode: string, key: string): LatLon | null {
   const place = placeForPincode(pincode);

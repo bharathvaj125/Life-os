@@ -6,7 +6,7 @@ import { CountUp } from "@/components/ui/count-up";
 import { istClock } from "@/lib/calculations/day";
 import {
   CATALOGUE,
-  GUJARAT_TARIFF,
+  TN_TARIFF,
   type PlanItem,
   type Tariff,
   type TimeOfDay,
@@ -55,7 +55,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const MIN_IDX = 0.82;
 const MAX_IDX = 1.16;
-const RATES_DEFAULT = GUJARAT_TARIFF.slabs.map((s) => s.rate);
+const RATES_DEFAULT = TN_TARIFF.slabs.map((s) => s.rate);
 
 /** Green for the cleanest hours through amber to red for the dirtiest. */
 const tint = (idx: number, alpha = 1) => {
@@ -176,8 +176,8 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const [units, setUnits] = useState(defaultUnits ?? 250);
   const [rates, setRates] = useState<number[]>(RATES_DEFAULT);
-  const [fuel, setFuel] = useState(GUJARAT_TARIFF.fuelAdjInrPerKwh);
-  const [duty, setDuty] = useState(GUJARAT_TARIFF.dutyPct);
+  const [fuel, setFuel] = useState(TN_TARIFF.fuelAdjInrPerKwh);
+  const [duty, setDuty] = useState(TN_TARIFF.dutyPct);
   const [tod, setTod] = useState<TimeOfDay>({ peakExtraInr: 0, solarRebateInr: 0 });
   const [now, setNow] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
@@ -192,9 +192,10 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
         if (saved && Array.isArray(saved.items)) {
           setItems(saved.items);
           if (typeof saved.units === "number") setUnits(saved.units);
-          if (Array.isArray(saved.rates) && saved.rates.length === 4) setRates(saved.rates);
-          if (typeof saved.fuel === "number") setFuel(saved.fuel);
-          if (typeof saved.duty === "number") setDuty(saved.duty);
+          // Tariffs saved before the switch to Tamil Nadu rates are dropped, so old defaults do not linger.
+          if (saved.tariff === "tn" && Array.isArray(saved.rates) && saved.rates.length === TN_TARIFF.slabs.length) setRates(saved.rates);
+          if (saved.tariff === "tn" && typeof saved.fuel === "number") setFuel(saved.fuel);
+          if (saved.tariff === "tn" && typeof saved.duty === "number") setDuty(saved.duty);
           if (saved.tod) setTod(saved.tod);
         }
       } catch {
@@ -219,14 +220,14 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(STORE, JSON.stringify({ items, units, rates, fuel, duty, tod }));
+      localStorage.setItem(STORE, JSON.stringify({ items, units, rates, fuel, duty, tod, tariff: "tn" }));
     } catch {
       // Private browsing: the plan just will not be remembered.
     }
   }, [ready, items, units, rates, fuel, duty, tod]);
 
   const tariff: Tariff = useMemo(
-    () => ({ slabs: GUJARAT_TARIFF.slabs.map((s, i) => ({ upTo: s.upTo, rate: rates[i] ?? s.rate })), fuelAdjInrPerKwh: fuel, dutyPct: duty }),
+    () => ({ slabs: TN_TARIFF.slabs.map((s, i) => ({ upTo: s.upTo, rate: rates[i] ?? s.rate })), fuelAdjInrPerKwh: fuel, dutyPct: duty }),
     [rates, fuel, duty]
   );
   // The appliances cannot use more than the whole household does, so the bill is sized to at least their own units.
@@ -463,7 +464,7 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
           ) : null}
           {!todOn ? (
             <p className="callout">
-              An ordinary Gujarat home meter bills every hour the same, so moving a load saves carbon but not rupees. If your meter has time-of-day rates, enter them below and the rupee savings appear.
+              An ordinary Tamil Nadu home meter bills every hour the same, so moving a load saves carbon but not rupees. If your meter has time-of-day rates, enter them below and the rupee savings appear.
             </p>
           ) : null}
           <div className="plan-actions">
@@ -535,17 +536,18 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
 
       {/* ---- your numbers ---- */}
       <details className="plan-settings">
-        <summary>Your tariff and meter (Gujarat defaults, change anything)</summary>
+        <summary>Your tariff and meter (Tamil Nadu defaults, change anything)</summary>
         <div className="plan-settings-body">
           <p className="muted">
-            Slab rates are typical Gujarat residential energy charges for UGVCL, DGVCL, MGVCL and PGVCL. The fuel adjustment changes every quarter and Torrent Power areas differ a little, so check your own bill and edit what does not match.
+            Slab rates are the TNPDCL domestic (LT I-A) energy charges per month from TNERC Tariff Order No. 6 of 2025. Tamil Nadu domestic bills have no fuel adjustment and no fixed charge today. Check your own bill and edit anything that does not match.
           </p>
           <div className="plan-edit-grid">
             <NumberInput label="Units you use a month" value={units} min={10} max={3000} suffix="units" onChange={setUnits} />
-            <NumberInput label="0 to 50 units" value={rates[0]} min={0} max={30} step={0.05} suffix="₹/unit" onChange={(n) => setRates((r) => r.map((v, i) => (i === 0 ? n : v)))} />
-            <NumberInput label="51 to 100 units" value={rates[1]} min={0} max={30} step={0.05} suffix="₹/unit" onChange={(n) => setRates((r) => r.map((v, i) => (i === 1 ? n : v)))} />
-            <NumberInput label="101 to 250 units" value={rates[2]} min={0} max={30} step={0.05} suffix="₹/unit" onChange={(n) => setRates((r) => r.map((v, i) => (i === 2 ? n : v)))} />
-            <NumberInput label="Above 250 units" value={rates[3]} min={0} max={30} step={0.05} suffix="₹/unit" onChange={(n) => setRates((r) => r.map((v, i) => (i === 3 ? n : v)))} />
+            {TN_TARIFF.slabs.map((sl, i) => {
+              const from = i === 0 ? 0 : TN_TARIFF.slabs[i - 1].upTo + 1;
+              const label = sl.upTo === Infinity ? `Above ${from - 1} units` : `${from} to ${sl.upTo} units`;
+              return <NumberInput key={label} label={label} value={rates[i]} min={0} max={30} step={0.05} suffix="₹/unit" onChange={(n) => setRates((r) => r.map((v, j) => (j === i ? n : v)))} />;
+            })}
             <NumberInput label="Fuel adjustment" value={fuel} min={0} max={15} step={0.05} suffix="₹/unit" onChange={setFuel} />
             <NumberInput label="Electricity duty" value={duty} min={0} max={50} suffix="%" onChange={setDuty} />
           </div>
@@ -554,8 +556,8 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
             <NumberInput label={`Extra in the evening peak (${PEAK_HOURS[0] % 12} to ${(PEAK_HOURS[PEAK_HOURS.length - 1] + 1) % 12} PM)`} value={tod.peakExtraInr} min={0} max={10} step={0.1} suffix="₹/unit" onChange={(n) => setTod((t) => ({ ...t, peakExtraInr: n }))} />
             <NumberInput label="Discount in the solar hours (10 AM to 3 PM)" value={tod.solarRebateInr} min={0} max={10} step={0.1} suffix="₹/unit" onChange={(n) => setTod((t) => ({ ...t, solarRebateInr: n }))} />
           </div>
-          <button type="button" className="plan-link" onClick={() => { setRates(RATES_DEFAULT); setFuel(GUJARAT_TARIFF.fuelAdjInrPerKwh); setDuty(GUJARAT_TARIFF.dutyPct); setTod({ peakExtraInr: 0, solarRebateInr: 0 }); }}>
-            <X size={14} aria-hidden="true" /> Back to the Gujarat defaults
+          <button type="button" className="plan-link" onClick={() => { setRates(RATES_DEFAULT); setFuel(TN_TARIFF.fuelAdjInrPerKwh); setDuty(TN_TARIFF.dutyPct); setTod({ peakExtraInr: 0, solarRebateInr: 0 }); }}>
+            <X size={14} aria-hidden="true" /> Back to the Tamil Nadu defaults
           </button>
         </div>
       </details>

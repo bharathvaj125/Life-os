@@ -50,7 +50,7 @@ export default async function WelcomePage() {
           </div>
           <div>
             <b>3 roles</b>
-            <span>households, installers and GEDA</span>
+            <span>households, installers and TEDA</span>
           </div>
         </div>
       </section>
@@ -82,7 +82,7 @@ export default async function WelcomePage() {
 
           {adminEnabled() ? (
             <details style={{ marginTop: "20px" }}>
-              <summary style={{ cursor: "pointer", fontSize: "14px", fontWeight: 650, color: "var(--muted-text)" }}>GEDA administrator? Use the access code</summary>
+              <summary style={{ cursor: "pointer", fontSize: "14px", fontWeight: 650, color: "var(--muted-text)" }}>TEDA administrator? Use the access code</summary>
               <div style={{ marginTop: "14px" }}>
                 <AdminLogin />
               </div>

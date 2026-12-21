@@ -4,6 +4,7 @@ import { getTask } from "@/features/gamification/tasks";
 import { calculateFootprint } from "@/lib/calculations/footprint";
 import { dedupeKeyFor, impactKgOf } from "@/lib/calculations/gamification";
 import { addDays, istDate, istPeriod, shiftPeriod } from "@/lib/dates";
+import { evaluateBillSavings } from "@/lib/calculations/bill-savings";
 import { demoUserId, type DemoKey } from "@/features/demo/accounts";
 
 const equip = (over: Partial<Equipment>): Equipment => ({ ...EMPTY_EQUIPMENT, ...over });
@@ -22,31 +23,31 @@ interface Spec {
 const SPECS: Record<DemoKey, Spec> = {
   patel: {
     user: {
-      role: "citizen", displayName: "Anika Trivedi (demo)", pincode: "380015", householdSize: 4, homeType: "apartment", ownership: "tenant", roofAccess: "shared",
+      role: "citizen", displayName: "Kavya Raman (demo)", pincode: "600040", householdSize: 4, homeType: "apartment", ownership: "tenant", roofAccess: "shared",
       equipment: equip({ acCount: 2, geyser: true, washingMachine: true, lpg: true, petrolTwoWheeler: true, inverterBattery: true }),
     },
     kwh: [318, 301, 276],
     rate: 6.9,
     extras: { lpgCylinders: 1, carKm: 0, bikeKm: 180, publicKm: 60 },
     done: [["ac-setpoint", 0], ["standby-off", 1], ["geyser-short", 1], ["ac-setpoint", 2], ["pressure-cook", 2], ["peak-shift", 3], ["standby-off", 4], ["ac-setpoint", 5]],
-    challenges: ["gujarat-peak-pledge", "cool-24-ahmedabad"],
+    challenges: ["tn-peak-pledge", "cool-24-chennai"],
   },
   desai: {
     user: {
-      role: "citizen", displayName: "Rohan Parmar (demo)", pincode: "395003", householdSize: 3, homeType: "independent", ownership: "owner", roofAccess: "own",
+      role: "citizen", displayName: "Arun Kumar (demo)", pincode: "641018", householdSize: 3, homeType: "independent", ownership: "owner", roofAccess: "own",
       equipment: equip({ acCount: 1, washingMachine: true, waterPump: true, inductionStove: true, ev: "two-wheeler", rooftopSolar: true }),
     },
     kwh: [236, 228, 205],
     rate: 6.4,
     extras: { lpgCylinders: 0, carKm: 0, bikeKm: 0, publicKm: 40 },
-    done: [["solar-selfuse", 0], ["pump-midday", 0], ["standby-off", 1], ["solar-selfuse", 1], ["ev-night-charge", 2], ["pump-midday", 2], ["solar-selfuse", 3]],
-    challenges: ["gujarat-peak-pledge"],
+    done: [["led-swap", 6], ["solar-selfuse", 0], ["pump-midday", 0], ["standby-off", 1], ["solar-selfuse", 1], ["ev-night-charge", 2], ["pump-midday", 2], ["solar-selfuse", 3]],
+    challenges: ["tn-peak-pledge", "kovai-150kg"],
   },
   installer: {
-    user: { role: "installer", displayName: "Sunrise Solar Works (demo)", pincode: "390007", householdSize: 1 },
+    user: { role: "installer", displayName: "Sunrise Solar Works (demo)", pincode: "625020", householdSize: 1 },
   },
   admin: {
-    user: { role: "admin", displayName: "GEDA administrator (demo)", pincode: "382010", householdSize: 1 },
+    user: { role: "admin", displayName: "TEDA administrator (demo)", pincode: "600002", householdSize: 1 },
   },
 };
 
@@ -88,9 +89,15 @@ export function buildDemoAccount(key: DemoKey, now: Date): DemoBundle {
     completions.push({ id: `${id}-c${completions.length}`, userId: id, taskId, dedupeKey, completedOn: date, points: task.points, impactKg: impactKgOf(task), createdAt });
   }
 
+  // The same bill-savings reward the app gives a real home whose units fell, so the green points have something real behind them.
+  for (let i = 1; i < snapshots.length; i++) {
+    const bonus = evaluateBillSavings(snapshots[i - 1], snapshots[i], snapshots[i].period);
+    if (bonus) completions.push({ id: `${id}-bill-${snapshots[i].period}`, userId: id, taskId: "bill-savings", dedupeKey: bonus.dedupeKey, completedOn: today, points: bonus.points, impactKg: bonus.impactKg, createdAt });
+  }
+
   let vendor: Vendor | undefined;
   if (key === "installer") {
-    vendor = { id: "demo-vendor-sunrise", name: "Sunrise Solar Works (demo)", city: "Vadodara", pincode: "390007", services: ["rooftop-solar", "energy-audit"], status: "approved", isSample: true, ownerUserId: id, createdAt };
+    vendor = { id: "demo-vendor-sunrise", name: "Sunrise Solar Works (demo)", city: "Madurai", pincode: "625020", services: ["rooftop-solar", "energy-audit"], status: "approved", isSample: true, ownerUserId: id, createdAt };
   }
   return { user, snapshots, completions, challengeIds: spec.challenges ?? [], vendor };
 }

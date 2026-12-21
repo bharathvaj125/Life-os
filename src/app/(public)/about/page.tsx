@@ -22,7 +22,7 @@ const pillars = [
   {
     icon: Users,
     title: "Community & Gamification",
-    text: "Join PIN-code-level neighborhood goals, opt into privacy-safe leaderboards, and see collective tons of CO₂e avoided across Gujarat.",
+    text: "Join PIN-code-level neighborhood goals, opt into privacy-safe leaderboards, and see collective tons of CO₂e avoided across Tamil Nadu.",
     tag: "Privacy-Preserving",
     href: "/register",
   },
@@ -58,7 +58,7 @@ export default async function AboutPage() {
             <Leaf size={15} style={{ color: "var(--forest-700)" }} aria-hidden="true" /> Government of India · Mission LiFE
           </span>
           <span className="badge" style={{ background: "var(--surya-50)", borderColor: "var(--surya-100)", color: "var(--surya-700)" }}>
-            <Sparkles size={14} aria-hidden="true" /> HackCult 2026 · HC26-GEDA01
+            <Sparkles size={14} aria-hidden="true" /> AVISHKAAR Season 4 · Tamil Nadu
           </span>
         </div>
 
@@ -122,7 +122,7 @@ export default async function AboutPage() {
             Every number shows its working.
           </h2>
           <p style={{ color: "rgba(255, 255, 255, 0.8)", margin: 0, fontSize: "15.5px" }}>
-            Footprints use the national grid average emission factor from the Central Electricity Authority (FY 2024-25). Solar figures are planning estimates based on typical Gujarat yields and the PM Surya Ghar subsidy slabs. Each assumption is shown beside its result.
+            Footprints use the national grid average emission factor from the Central Electricity Authority (FY 2024-25). Solar figures use PVGIS yields for your own roof (European Commission JRC), the TNERC 2025 domestic tariff with the state free units, and the PM Surya Ghar and Tamil Nadu subsidies. Each assumption is shown beside its result.
           </p>
         </div>
         <div>

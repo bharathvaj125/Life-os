@@ -6,7 +6,7 @@ import { GameDeck } from "@/components/gamification/game-deck";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { weekStrip } from "@/lib/calculations/gamification";
 import { NudgeList } from "@/components/actions/nudge-list";
-import { ImpactChart } from "@/components/charts/impact-chart";
+import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { LiveWeather } from "@/components/weather/live-weather";
 import { Card } from "@/components/ui/card";
 import { Stat } from "@/components/ui/field";

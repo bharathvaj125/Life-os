@@ -105,3 +105,29 @@ export function rankDistricts(rows: DistrictInput[]): DistrictScore[] {
   const rest = scored.filter((d) => d.households < MIN_DISTRICT_HOUSEHOLDS).sort((a, b) => b.households - a.households || a.prefix.localeCompare(b.prefix));
   return [...ranked, ...rest];
 }
+
+export interface CarbonCut {
+  /** kg of CO₂ a month below the household's own starting level. Negative when it went up. */
+  cutKg: number;
+  /** The same as a share of the starting level, so a small flat can beat a big house fairly. */
+  cutPct: number;
+}
+
+/**
+ * How far a household's latest month is below its own starting level (the average of up to three months before it).
+ * Needs two months at least. Comparing a home with itself is what makes the carbon board fair.
+ */
+export function carbonCut(snaps: { period: string; totalKg: number }[]): CarbonCut | null {
+  if (snaps.length < 2) return null;
+  const sorted = [...snaps].sort((a, b) => a.period.localeCompare(b.period));
+  const latest = sorted[sorted.length - 1];
+  const before = sorted.slice(-4, -1);
+  const baseline = before.reduce((t, s) => t + s.totalKg, 0) / before.length;
+  if (baseline <= 0) return null;
+  const cutKg = Math.round((baseline - latest.totalKg) * 10) / 10;
+  return { cutKg, cutPct: Math.round((cutKg / baseline) * 1000) / 10 };
+}
+
+/** Figures that were only typed in count half on the carbon board; checked bills count in full. */
+export const TYPED_CUT_WEIGHT = 0.5;
+export const carbonScore = (cut: CarbonCut, billChecked: boolean) => Math.round(cut.cutPct * (billChecked ? 1 : TYPED_CUT_WEIGHT) * 10) / 10;

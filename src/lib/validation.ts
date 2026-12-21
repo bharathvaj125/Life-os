@@ -39,8 +39,13 @@ export const profileSchema = z.object({ leaderboardOptIn: z.boolean() });
 export const solarSchema = z.object({
   roofAreaM2: z.coerce.number().min(5, "Roof area must be at least 5 m²").max(5000, "Roof area looks too high"),
   monthlyKwh: z.coerce.number().min(10, "Enter your monthly units").max(10000, "Units look too high"),
-  tariffInrPerKwh: z.coerce.number().min(1, "Rate must be at least ₹1").max(30, "Rate looks too high"),
+  /** Left out (or blank) to use the Tamil Nadu domestic slabs and free units. */
+  tariffInrPerKwh: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().min(1, "Rate must be at least ₹1").max(30, "Rate looks too high").optional()),
   shade: z.enum(["none", "partial", "heavy"]),
+  /** Where the roof is, from the map, for the PVGIS yield. India only. */
+  lat: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().min(6).max(37).optional()),
+  lon: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.coerce.number().min(68).max(98).optional()),
+  pincode: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^[1-9]\d{5}$/, "Enter a 6-digit PIN code").optional()),
 });
 
 const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);

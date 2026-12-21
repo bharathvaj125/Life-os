@@ -1,0 +1,92 @@
+TAMILNADU POWER DISTRIBUTION CORPORATION LIMITED
+Registered Office : No:144, NPKRR Maaligai, Anna Salai, Chennai - 600 002
+Tax Invoice for LT Current Consumption Charges for the Month of November 2026
+Section SECTION GSTN No: 33AADCT4784E1ZC
+Invoice No: L999999999999999 / Date: 18/11/2026
+Circle CIRCLE
+Tariff Applied Sanctioned Load
+LM51 1.0 KW
+Distribution AREA
+Phase 1 phase Invoice Type INVOICE
+Servie Connection Number
+09-123-456-789
+CT/Non-CT Non-CT Place of Supply Tamil Nadu
+Name/Address & GST of the Consumer
+Meter No: 100000001 Supply Type Regular
+CONSUMER NAME
+Solar RTS NO Reverse Charge NO
+S/O PARENT NAME
+VILLAGE
+Welding NO Billing Cycle Bi-Monthly
+TALUK
+State: TAMILNADU State Code 33 20/09/2026-
+Bill Period
+18/11/2026
+Consumer GST No: ä ‹ d f «
+Bill Amount Rs.452/-
+Pay This Bill By Online in 00000 00000
+08/12/2026
+https://www.tnebnet.org/qwp/qpay
+Due Date
+Energy Final Reading Initial Reading MF Consumption Max Dmd Max Dmd Power Factor
+Consumption : [After MF & Recorded Recorded with Recorded
+DT Loss] : MF
+READING 10413.0 10413.0 1 31.0 0.42 0.42 0.0
+DATE 18/11/2026 20/09/2026
+STATUS Door lock Normal
+PARTICULARS HSN/SAC Base Amount Rs. CGST SGST Invoice Amount
+@9% @9% Rs.
+SAVE ELECTRICITY
+Energy Charges 2716 0000 0.00 0.00
+SECURITY DEPOSIT
+Fixed Charges 2716 0000
+Balance as on 01-04-2025 4303.00
+Sub Total (a) 0.00 0.00
+Collected During Year 2025-2026 0.00
+Less:
+Interest Credited on above after 289.00
+TDS
+Govt Subsidy 2716 0000 -0.00 -0.00
+Refund made in Year 2025-2026 0.00
+Sub Total (b) -0.00 -0.00
+Collected after 31-3-2026 0.00
+Welding Sur Chr 996 912
+Total as on 21/12/2026 4592.00
+Excess MD Charges 996 912
+Penalty for LPF 996 912
+MCD as of 18/11/2026 1000.00
+Net Work Charges 998 631
+OLD ARREARS /CREDITS
+Sub Total (c) 452.00 0.00 0.00 452.00
+Particulars Period Amount
+Electricity Tax
+Total - 0.00
+TCS /TDS [u/s 206(1C)] 0.00 0.00 0.00 0.00
+ADVANCE CC ACCOUNT
+Sub Total (d) 0.00 0.00 0.00 0.00
+Balance as of 20/09/2026 0.00
+Other Charges 996 912
+Collection During the Period 0.00
+ASD Demand
+Interest Allowed 0.00
+Old Arrears
+Adjusted (including this Bill) 0.00
+Sub Total (e) 0.00 0.00 0.00 0.00
+Balance as of 18/11/2026 0.00
+Less:
+Adjustments
+Advance CC Adj
+Refund Of SD
+Sub Total (f) 0.00 0.00 0.00 0.00
+Round off (g) 0.00 0.00
+Net Payable Amt (a+b+c+d+e-f+g) 452.00 0.00 0.00 452.00
+(Rupees:Four hundred Fifty Two only)
+Note:1.Bill amount shall be payable within the due date to avoid disconnection as per Sec 56(1) of Electricity Act 2003.
+2.Payment after due date will attract belated payment surcharge and other charges as applicable
+3.This is system generated invoice.Does not require signature
+Acronyms:
+TDS - Tax Deducted at Source: MCD – Meter Caution Deposit ASD – Additional Security Deposit
+TCS - Tax collected at source SAC - Services Accounting Codes SD – Security Deposit
+CC – Current Consumption MF – Multiple Factor MD – Maximum Demand
+HSN – Harmonized System of Nomenclature LPF – Low Power Factor RTS – Roof Top Solar
+GST - Goods and Services Tax CT – Current Transformer LT - Low Tension Asst Engineer/SECTION

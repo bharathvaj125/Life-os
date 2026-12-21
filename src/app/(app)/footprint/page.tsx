@@ -10,9 +10,10 @@ import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { plausibilityOf } from "@/lib/calculations/plausibility";
 import { getProgress } from "@/services/actions";
 import { BillScanner } from "@/components/bills/bill-scanner";
+import { OfficialBill } from "@/components/bills/official-bill";
 import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Leaf, ScanLine, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Landmark, Leaf, ScanLine, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
@@ -59,6 +60,10 @@ export default async function FootprintPage() {
           </div>
         </div>
       ) : null}
+
+      <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
+        <OfficialBill />
+      </Card>
 
       <Card title="Scan your bill" className="card-accent-surya" icon={<ScanLine size={20} className="card-icon surya" style={{ margin: 0 }} />}>
         <BillScanner />
@@ -109,7 +114,8 @@ export default async function FootprintPage() {
                     </strong>
                     {scanned.get(s.period) ? (
                       <div>
-                        <span className="chip" style={{ marginTop: "6px" }}><BadgeCheck size={12} aria-hidden="true" /> Bill scanned · ••••{scanned.get(s.period)?.last4}</span>
+                        <span className="chip" style={{ marginTop: "6px" }}><BadgeCheck size={12} aria-hidden="true" /> {scanned.get(s.period)?.official ? "Official TNPDCL bill" : "Bill scanned"} · ••••{scanned.get(s.period)?.last4}</span>
+                        {scanned.get(s.period)?.estimated ? <span className="chip warn" style={{ marginTop: "6px", marginLeft: "6px" }} title="The meter was not read, so TNPDCL estimated the units">Units estimated</span> : null}
                       </div>
                     ) : (
                       <div>

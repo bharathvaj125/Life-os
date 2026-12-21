@@ -1,0 +1,189 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Smartphone, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TNPDCL_QUICKPAY_URL } from "@/lib/bills/tnpdcl";
+
+/** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
+interface AndroidBridge {
+  openTnpdcl(): void;
+  /** JSON {"base64": "...", "sourceUrl": "...", "fileName": "..."} of the bill the app just downloaded, or "" when none. */
+  takeBill(): string;
+}
+declare global {
+  interface Window {
+    LifeOsAndroid?: AndroidBridge;
+  }
+}
+
+interface Check {
+  id: string;
+  label: string;
+  ok: boolean;
+  detail?: string;
+}
+interface Result {
+  saved: boolean;
+  reasons: string[];
+  notes: string[];
+  checks: Check[];
+  bill?: {
+    period: string;
+    serviceLast4: string;
+    invoiceNo: string;
+    periodFrom: string;
+    periodTo: string;
+    days: number;
+    units: number;
+    monthlyKwh: number;
+    amountInr: number;
+    billingCycle: string;
+    meterStatus?: string;
+    estimated: boolean;
+    provenance: "app-download" | "file-upload";
+  };
+  bonus?: { points: number; reductionPct: number } | null;
+}
+
+const dmy = (iso: string) => iso.split("-").reverse().join("/");
+const monthName = (period: string) => new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+
+const noop = () => () => {};
+
+function fromBase64(b64: string): Blob {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: "application/pdf" });
+}
+
+/**
+ * Official TNPDCL bill. In the LiFE-OS Android app, the household opens TNPDCL's own site inside the app, enters
+ * its connection number and CAPTCHA, and the bill PDF comes straight back here. In a browser, they can upload a
+ * PDF they downloaded from TNPDCL. Either way the server reads and checks the PDF itself.
+ */
+export function OfficialBill() {
+  const router = useRouter();
+  const input = useRef<HTMLInputElement>(null);
+  // True inside the LiFE-OS Android app. False while the server renders, so the first paint matches.
+  const inApp = useSyncExternalStore(noop, () => Boolean(window.LifeOsAndroid), () => false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
+
+  async function upload(file: Blob, provenance: "app-download" | "file-upload", sourceUrl?: string) {
+    setPending(true);
+    setError(null);
+    setResult(null);
+    try {
+      const body = new FormData();
+      body.set("file", file, "bill.pdf");
+      body.set("provenance", provenance);
+      if (sourceUrl) body.set("sourceUrl", sourceUrl);
+      const res = await fetch("/api/v1/bills/official", { method: "POST", body });
+      const json = (await res.json().catch(() => ({}))) as { data?: Result; error?: string };
+      if (!res.ok || !json.data) setError(json.error ?? "Something went wrong. Please try again.");
+      else {
+        setResult(json.data);
+        if (json.data.saved) router.refresh();
+      }
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  useEffect(() => {
+    const bridge = window.LifeOsAndroid;
+    if (!bridge) return;
+    const receive = () => {
+      const raw = bridge.takeBill();
+      if (!raw) return;
+      try {
+        const { base64, sourceUrl } = JSON.parse(raw) as { base64: string; sourceUrl?: string };
+        void upload(fromBase64(base64), "app-download", sourceUrl);
+      } catch {
+        setError("The app could not hand over the bill. Please try again.");
+      }
+    };
+    window.addEventListener("lifeos-official-bill", receive);
+    receive(); // a bill may already be waiting if the page reloaded
+    return () => window.removeEventListener("lifeos-official-bill", receive);
+    // upload only uses state setters and the router, which are stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="official-bill">
+      <p className="muted" style={{ marginTop: 0 }}>
+        For Tamil Nadu homes. Get your bill <strong>from TNPDCL itself</strong>. We read the PDF that TNPDCL&apos;s website makes and check that it has not been changed, so nothing is typed in. It counts as the strongest bill proof on the leaderboard.
+      </p>
+
+      {inApp ? (
+        <Button type="button" className="button-surya" disabled={pending} onClick={() => window.LifeOsAndroid?.openTnpdcl()}>
+          <Landmark size={17} aria-hidden="true" /> {pending ? "Checking your bill…" : "Get my bill from TNPDCL"}
+        </Button>
+      ) : (
+        <>
+          <ol className="official-steps">
+            <li>
+              Open <a href={TNPDCL_QUICKPAY_URL} target="_blank" rel="noopener noreferrer">TNPDCL Quickpay <ExternalLink size={12} aria-hidden="true" /></a>, enter your service connection number and the CAPTCHA, and download the bill PDF.
+            </li>
+            <li>Upload that PDF here, as it is. Do not open it in an editor or print it again.</li>
+          </ol>
+          <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f, "file-upload"); }} />
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+            <Button type="button" className="button-surya" disabled={pending} onClick={() => input.current?.click()}>
+              <FileUp size={17} aria-hidden="true" /> {pending ? "Checking your bill…" : "Upload the TNPDCL bill PDF"}
+            </Button>
+            <span className="muted" style={{ fontSize: "12.5px", display: "inline-flex", gap: "6px", alignItems: "center" }}>
+              <Smartphone size={14} aria-hidden="true" /> In the LiFE-OS Android app this happens in one step, without leaving the app.
+            </span>
+          </div>
+        </>
+      )}
+
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+
+      {result ? (
+        <div className={`callout ${result.saved ? "" : "surya"}`} style={{ marginTop: "14px" }} role="status">
+          {result.saved && result.bill ? (
+            <>
+              <strong style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <BadgeCheck size={18} aria-hidden="true" /> Official TNPDCL bill saved for {monthName(result.bill.period)}
+              </strong>
+              <div className="official-facts">
+                <span>Connection ••••{result.bill.serviceLast4}</span>
+                <span>Readings {dmy(result.bill.periodFrom)} to {dmy(result.bill.periodTo)} ({result.bill.days} days{result.bill.billingCycle === "bi-monthly" ? ", two-month bill" : ""})</span>
+                <span>{result.bill.units} units billed · saved as {result.bill.monthlyKwh} units a month</span>
+                <span>₹{result.bill.amountInr} · meter {result.bill.meterStatus ?? "status not shown"}</span>
+                <span>{result.bill.provenance === "app-download" ? "Downloaded from TNPDCL inside the app" : "Uploaded PDF from TNPDCL"}</span>
+              </div>
+              {result.bonus ? <p style={{ margin: "8px 0 0" }}>+{result.bonus.points} points: your units fell {result.bonus.reductionPct}% against the bill before.</p> : null}
+            </>
+          ) : (
+            <>
+              <strong style={{ display: "flex", gap: "8px", alignItems: "center" }}><AlertTriangle size={18} aria-hidden="true" /> This bill was not saved</strong>
+              <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            </>
+          )}
+          {result.notes.length ? <ul className="muted" style={{ margin: "8px 0 0", paddingLeft: "18px", fontSize: "13px" }}>{result.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
+          <ul className="official-checks" aria-label="File checks">
+            {result.checks.map((c) => (
+              <li key={c.id} className={c.ok ? "ok" : "bad"}>
+                {c.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />} {c.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <p className="muted" style={{ fontSize: "12.5px", marginBottom: 0 }}>
+        <strong>Honest limit:</strong> TNPDCL Quickpay asks only for the connection number and a CAPTCHA, not an OTP, so a genuine bill does not prove you own the connection. Each connection&apos;s bill can be linked to one account only. We keep the numbers and a fingerprint of the file, never the PDF, your name or your address.
+      </p>
+    </div>
+  );
+}

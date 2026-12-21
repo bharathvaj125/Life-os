@@ -2413,3 +2413,12 @@ html[data-intro] .splash { display: grid; }
 .plan-trend-key { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted-text); }
 .plan-trend-key span { display: inline-flex; align-items: center; gap: 6px; }
 .plan-trend-key i { width: 12px; height: 12px; border-radius: 3px; }
+
+/* Official TNPDCL bill */
+.official-steps { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.official-steps a { display: inline-flex; align-items: center; gap: 3px; }
+.official-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 13px; }
+.official-checks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; font-size: 12.5px; }
+.official-checks li { display: inline-flex; align-items: center; gap: 5px; }
+.official-checks li.ok { color: var(--forest-700, #2f6b45); }
+.official-checks li.bad { color: var(--surya-700, #a5461a); }

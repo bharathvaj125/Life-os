@@ -199,8 +199,31 @@ export interface BillProof {
   multiplier: number;
   units: number;
   amountInr?: number;
-  source: "image" | "pdf";
+  /** "image" and "pdf": read on the user's device. "tnpdcl": an official TNPDCL bill PDF, read and checked on the server. */
+  source: "image" | "pdf" | "tnpdcl";
+  /** Extra facts for official bills. */
+  details?: OfficialBillDetails;
   createdAt: string;
+}
+
+/** What we keep from an official bill PDF. Never the PDF, the name or the address. */
+export interface OfficialBillDetails {
+  issuer: "TNPDCL";
+  invoiceNo: string;
+  billingCycle: "bi-monthly" | "monthly" | "unknown";
+  periodFrom: string;
+  periodTo: string;
+  days: number;
+  /** Units for one month, as saved on the monthly entry. */
+  monthlyKwh: number;
+  estimated: boolean;
+  meterStatus?: string;
+  /** How the PDF reached us. */
+  provenance: "app-download" | "file-upload";
+  /** SHA-256 of the PDF file. */
+  docSha256: string;
+  /** When TNPDCL made the PDF. */
+  docCreatedAt?: string;
 }
 
 export type TaskProofStatus = "pending" | "approved" | "rejected";

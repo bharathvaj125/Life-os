@@ -11,7 +11,14 @@ import type { FootprintBody } from "@/lib/validation";
  * Saves one month. If the units fell against the month before, it also awards the bill-based savings bonus,
  * once per month: the store's unique key makes a second award impossible even for repeated saves.
  */
-export async function saveSnapshot(userId: string, input: FootprintBody, now: Date = new Date()): Promise<{ snapshot: Snapshot; bonus: BillSavingsBonus | null }> {
+export interface SaveOptions {
+  /** Months back to the bill this one is compared with: 2 for a bill that covers two months. */
+  gapMonths?: 1 | 2;
+  /** False for a bill whose units were estimated, which cannot earn a savings bonus. */
+  allowBonus?: boolean;
+}
+
+export async function saveSnapshot(userId: string, input: FootprintBody, now: Date = new Date(), opts: SaveOptions = {}): Promise<{ snapshot: Snapshot; bonus: BillSavingsBonus | null }> {
   const { period, ...inputs } = input;
   const repo = getRepository();
   const snapshot = await repo.upsertSnapshot({
@@ -23,8 +30,10 @@ export async function saveSnapshot(userId: string, input: FootprintBody, now: Da
     createdAt: now.toISOString(),
   });
 
-  const previous = (await repo.listSnapshots(userId)).find((s) => s.period === shiftPeriod(period, -1));
-  const bonus = evaluateBillSavings(previous, snapshot, istPeriod(now));
+  if (opts.allowBonus === false) return { snapshot, bonus: null };
+  const gap = opts.gapMonths ?? 1;
+  const previous = (await repo.listSnapshots(userId)).find((s) => s.period === shiftPeriod(period, -gap));
+  const bonus = evaluateBillSavings(previous, snapshot, istPeriod(now), gap);
   if (!bonus) return { snapshot, bonus: null };
   const saved = await repo.addCompletion({ id: randomUUID(), userId, taskId: BILL_SAVINGS_TASK_ID, dedupeKey: bonus.dedupeKey, completedOn: istDate(now), points: bonus.points, impactKg: bonus.impactKg, createdAt: now.toISOString() });
   return { snapshot, bonus: saved.created ? bonus : null };

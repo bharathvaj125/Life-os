@@ -74,13 +74,14 @@ export async function saveScannedBill(user: User, input: BillBody, now: Date = n
 }
 
 /** Months whose saved units still match a scanned bill. Editing the units by hand removes the badge. */
-export async function scannedPeriods(userId: string): Promise<Map<string, { last4: string }>> {
+export async function scannedPeriods(userId: string): Promise<Map<string, { last4: string; official: boolean; estimated: boolean }>> {
   const repo = getRepository();
   const [proofs, snapshots] = await Promise.all([repo.listBillProofs(userId), repo.listSnapshots(userId)]);
-  const out = new Map<string, { last4: string }>();
+  const out = new Map<string, { last4: string; official: boolean; estimated: boolean }>();
   for (const p of proofs) {
     const snap = snapshots.find((s) => s.period === p.period);
-    if (snap && Math.abs(snap.electricityKwh - p.units) < 0.5) out.set(p.period, { last4: p.consumerLast4 });
+    const expected = p.details?.monthlyKwh ?? p.units;
+    if (snap && Math.abs(snap.electricityKwh - expected) < 0.5) out.set(p.period, { last4: p.consumerLast4, official: p.source === "tnpdcl", estimated: p.details?.estimated ?? false });
   }
   return out;
 }

@@ -1,0 +1,124 @@
+package org.catalyx.lifeos
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/**
+ * The LiFE-OS website in a WebView, plus a small bridge so the page can open the TNPDCL screen and receive the
+ * bill it downloads. The WebView only shows LiFE-OS pages; other links open in the phone's browser, so the bridge
+ * is never exposed to another site.
+ */
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        web = WebView(this)
+        setContentView(web)
+
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        CookieManager.getInstance().setAcceptCookie(true)
+        web.addJavascriptInterface(Bridge(), "LifeOsAndroid")
+
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (Config.isAppUrl(request.url)) return false
+                openOutside(request.url)
+                return true
+            }
+        }
+
+        // Photo and file pickers, used by the bill scanner and the photo proofs.
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return try {
+                    startActivityForResult(params.createIntent(), REQ_FILE)
+                    true
+                } catch (e: ActivityNotFoundException) {
+                    fileCallback = null
+                    false
+                }
+            }
+        }
+
+        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(Config.APP_URL)
+    }
+
+    private fun openOutside(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
+    /** Called from the LiFE-OS page. JavaScript calls arrive on a background thread. */
+    inner class Bridge {
+        @JavascriptInterface
+        fun openTnpdcl() {
+            runOnUiThread {
+                if (Config.isAppUrl(Uri.parse(web.url ?: ""))) {
+                    startActivityForResult(Intent(this@MainActivity, PortalActivity::class.java), REQ_PORTAL)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun takeBill(): String = BillHandoff.takeJson()
+    }
+
+    @Deprecated("Plain Activity result, kept to avoid extra libraries")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_FILE -> {
+                fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+                fileCallback = null
+            }
+            REQ_PORTAL -> if (resultCode == RESULT_OK && BillHandoff.hasBill()) {
+                val onFootprint = Uri.parse(web.url ?: "").path?.startsWith("/footprint") == true
+                if (onFootprint) {
+                    web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-official-bill'))", null)
+                } else {
+                    // The bill page picks up the waiting bill as soon as it loads.
+                    web.loadUrl(Config.APP_URL.trimEnd('/') + "/footprint")
+                }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    @Deprecated("Back handling for a plain Activity")
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    companion object {
+        private const val REQ_FILE = 1
+        private const val REQ_PORTAL = 2
+    }
+}

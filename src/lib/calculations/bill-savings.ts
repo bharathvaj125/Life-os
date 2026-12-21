@@ -29,11 +29,12 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * the electricity units are the thing Mission LiFE wants to reduce. The units are still entered by the household,
  * so this is bill-based, not audited. Photographing the bill, or reading it from the DISCOM, is the next step.
  *
- * Rules: the previous month must be the calendar month just before this one, only the current or the previous
- * month can earn, and each month earns at most once (the caller stores the dedupe key).
+ * Rules: the previous month must be the calendar month just before this one (two months before, for a bill that
+ * covers two months), only the current or the previous month can earn, and each month earns at most once (the
+ * caller stores the dedupe key).
  */
-export function evaluateBillSavings(previous: Snapshot | undefined, current: Snapshot, todayPeriod: string): BillSavingsBonus | null {
-  if (!previous || previous.period !== shiftPeriod(current.period, -1)) return null;
+export function evaluateBillSavings(previous: Snapshot | undefined, current: Snapshot, todayPeriod: string, gapMonths: 1 | 2 = 1): BillSavingsBonus | null {
+  if (!previous || previous.period !== shiftPeriod(current.period, -gapMonths)) return null;
   if (current.period > todayPeriod || current.period < shiftPeriod(todayPeriod, -1)) return null;
   if (previous.electricityKwh <= 0) return null;
 

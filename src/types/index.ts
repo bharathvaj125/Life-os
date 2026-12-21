@@ -243,6 +243,51 @@ export interface TaskProof {
   reviewedAt?: string;
 }
 
+export type VehicleKind = "car" | "two-wheeler";
+
+/**
+ * A photo of a vehicle's odometer with the reading the household typed. An administrator checks that the photo
+ * shows that number; the photo is deleted straight after the review. Approved readings give real km driven.
+ */
+export interface OdometerReading {
+  id: string;
+  userId: string;
+  vehicle: VehicleKind;
+  /** Kilometres shown on the odometer. */
+  reading: number;
+  /** India date the reading was sent. */
+  readOn: string;
+  status: TaskProofStatus;
+  /** A small JPEG as a data URL. Null once reviewed. */
+  image: string | null;
+  /** SHA-256 of the photo, to refuse the exact same photo twice. */
+  imageSha256: string;
+  /** A 64-bit picture fingerprint (hex), to spot the same photo sent again after small edits. */
+  fingerprint: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export type RewardKind = "points" | "badge" | "offer" | "thanks";
+
+/**
+ * A scratch card, earned only for something that was checked (a bill, an approved photo or odometer reading, a
+ * 7-day streak). What is inside is decided on the server at the moment it is scratched.
+ */
+export interface RewardCard {
+  id: string;
+  userId: string;
+  /** What earned it, unique per user, so the same thing never earns two cards. */
+  sourceKey: string;
+  reason: string;
+  createdAt: string;
+  scratchedAt?: string;
+  rewardKind?: RewardKind;
+  /** Reward points for "points" cards. Kept apart from leaderboard points. */
+  rewardPoints?: number;
+  rewardLabel?: string;
+}
+
 export interface StoreData {
   users: User[];
   snapshots: Snapshot[];
@@ -255,4 +300,6 @@ export interface StoreData {
   taskProofs: TaskProof[];
   quoteRequests: QuoteRequest[];
   quoteMessages: QuoteMessage[];
+  odometerReadings: OdometerReading[];
+  rewardCards: RewardCard[];
 }

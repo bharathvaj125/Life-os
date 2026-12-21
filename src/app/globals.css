@@ -2422,3 +2422,135 @@ html[data-intro] .splash { display: grid; }
 .official-checks li { display: inline-flex; align-items: center; gap: 5px; }
 .official-checks li.ok { color: var(--forest-700, #2f6b45); }
 .official-checks li.bad { color: var(--surya-700, #a5461a); }
+
+/* ---------- Rewards: scratch cards ---------- */
+.wallet-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surya-50);
+  border: 1px solid var(--surya-200);
+  color: var(--surya-800);
+  margin-bottom: 16px;
+}
+.wallet-line strong { font-family: "JetBrains Mono", monospace; font-size: 18px; }
+.scratch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 14px;
+}
+.scratch-card {
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  padding: 10px;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.scratch-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hover); }
+.scratch-face {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, var(--surya-100), var(--forest-50) 70%);
+}
+.scratch-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.scratch-prize {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+  color: var(--forest-900);
+}
+.scratch-prize strong { font-size: 20px; line-height: 1.2; }
+.scratch-prize span { font-size: 12px; color: var(--muted-text); }
+.scratch-prize.prize-points { color: var(--surya-700); }
+.scratch-prize.prize-points strong { font-size: 34px; font-family: "JetBrains Mono", monospace; }
+.scratch-prize.prize-badge { color: var(--forest-700); }
+.scratch-prize.prize-offer { color: var(--terra-700); }
+.scratch-card.is-open .scratch-prize { animation: prize-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@keyframes prize-pop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.scratch-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--muted-text);
+}
+.odds-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.odds-list li { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: var(--sand-50); font-size: 14px; }
+
+/* ---------- Odometer photo ---------- */
+.odo-stats { display: grid; gap: 10px; margin-bottom: 12px; }
+.odo-stat {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--forest-50);
+  color: var(--forest-700);
+}
+.odo-stat div { display: grid; gap: 2px; }
+.odo-stat strong { color: var(--forest-900); }
+.odo-stat .muted { font-size: 12.5px; }
+.odo-form { display: grid; gap: 12px; max-width: 460px; }
+.odo-preview { position: relative; }
+.odo-preview img { width: 100%; max-height: 240px; object-fit: contain; border-radius: 12px; background: var(--sand-50); display: block; }
+.odo-preview .link-button { position: absolute; right: 8px; bottom: 8px; background: var(--card-bg); padding: 4px 10px; border-radius: 999px; }
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--sand-100);
+  border: 1px solid var(--sand-200);
+  width: fit-content;
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--muted-text);
+  cursor: pointer;
+}
+.segmented button.on { background: var(--card-bg); color: var(--forest-900); font-weight: 600; box-shadow: 0 1px 3px rgba(11, 37, 25, 0.12); }
+@media (prefers-reduced-motion: reduce) {
+  .scratch-card, .scratch-card.is-open .scratch-prize { transition: none; animation: none; }
+}
+.reward-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  margin: 0 0 18px;
+  border-radius: 16px;
+  text-decoration: none;
+  color: var(--surya-800);
+  background: linear-gradient(120deg, var(--surya-100), var(--surya-50) 60%, var(--forest-50));
+  border: 1px solid var(--surya-200);
+  box-shadow: var(--card-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.reward-banner:hover { transform: translateY(-1px); box-shadow: var(--card-shadow-hover); }
+.reward-banner > span { display: grid; gap: 2px; flex: 1; }
+.reward-banner > span span { font-size: 13px; color: var(--muted-text); }

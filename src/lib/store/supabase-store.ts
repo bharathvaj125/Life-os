@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { BillProof, Challenge, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
+import type { BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
 import type { Repository } from "./repository";
 
 /**
@@ -46,6 +46,9 @@ const toProof = (r: Row): BillProof => ({ id: r.id as string, userId: r.user_id 
 const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.period, consumer_hash: p.consumerHash, consumer_last4: p.consumerLast4, previous_reading: p.previousReading, current_reading: p.currentReading, multiplier: p.multiplier, units: p.units, amount_inr: p.amountInr ?? null, source: p.source, details: p.details ?? null, created_at: p.createdAt });
 
 const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
+
+const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
+const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
 const toMessage = (r: Row): QuoteMessage => ({ id: r.id as string, requestId: r.request_id as string, authorId: r.author_id as string, authorRole: r.author_role as QuoteMessage["authorRole"], body: r.body as string, createdAt: r.created_at as string });
@@ -159,6 +162,50 @@ export function supabaseStore(): Repository {
       const { data, error } = await db().from("task_proofs").update({ status, reviewed_at: reviewedAt, image: null }).eq("id", id).select("*").maybeSingle();
       if (error) throw error;
       return data ? toTaskProof(data) : null;
+    },
+
+    async addOdometerReading(r) {
+      const { error } = await db().from("odometer_readings").insert({ id: r.id, user_id: r.userId, vehicle: r.vehicle, reading: r.reading, read_on: r.readOn, status: r.status, image: r.image, image_sha256: r.imageSha256, fingerprint: r.fingerprint, created_at: r.createdAt });
+      if (error) throw error;
+    },
+    async listOdometerReadings(filter) {
+      // Photos are only needed for the review queue; everything else reads the small columns.
+      const columns = filter?.status === "pending" ? "*" : "id, user_id, vehicle, reading, read_on, status, image_sha256, fingerprint, created_at, reviewed_at";
+      let query = db().from("odometer_readings").select(columns);
+      if (filter?.userId) query = query.eq("user_id", filter.userId);
+      if (filter?.status) query = query.eq("status", filter.status);
+      const { data, error } = await query.order("created_at", { ascending: true }).limit(5000);
+      if (error) throw error;
+      return (data as unknown as Row[]).map(toOdometer);
+    },
+    async reviewOdometerReading(id, status, reviewedAt) {
+      const { data, error } = await db().from("odometer_readings").update({ status, reviewed_at: reviewedAt, image: null }).eq("id", id).eq("status", "pending").select("*").maybeSingle();
+      if (error) throw error;
+      return data ? toOdometer(data) : null;
+    },
+
+    async addRewardCards(cards) {
+      if (cards.length === 0) return;
+      const rows = cards.map((c) => ({ id: c.id, user_id: c.userId, source_key: c.sourceKey, reason: c.reason, created_at: c.createdAt }));
+      const { error } = await db().from("reward_cards").upsert(rows, { onConflict: "user_id,source_key", ignoreDuplicates: true });
+      if (error) throw error;
+    },
+    async listRewardCards(userId) {
+      const { data, error } = await db().from("reward_cards").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(1000);
+      if (error) throw error;
+      return data.map(toCard);
+    },
+    async scratchRewardCard(id, userId, reward) {
+      const { data, error } = await db()
+        .from("reward_cards")
+        .update({ scratched_at: reward.scratchedAt, reward_kind: reward.rewardKind, reward_points: reward.rewardPoints, reward_label: reward.rewardLabel })
+        .eq("id", id)
+        .eq("user_id", userId)
+        .is("scratched_at", null)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data ? toCard(data) : null;
     },
 
     async createQuote(request, firstMessage) {

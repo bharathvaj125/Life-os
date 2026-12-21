@@ -17,3 +17,31 @@ export async function shrinkToJpeg(file: File, maxSide = 1000, quality = 0.75): 
   bitmap.close();
   return canvas.toDataURL("image/jpeg", quality);
 }
+
+/**
+ * A 64-bit "difference hash" of a photo as 16 hex characters. Two copies of the same photo, even resized or
+ * re-saved, give nearly the same hash, so the server can refuse a photo that was already sent. Browser only.
+ */
+export async function photoFingerprint(dataUrl: string): Promise<string> {
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 9;
+  canvas.height = 8;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("no canvas");
+  ctx.drawImage(img, 0, 0, 9, 8);
+  const px = ctx.getImageData(0, 0, 9, 8).data;
+  const grey = (x: number, y: number) => {
+    const i = (y * 9 + x) * 4;
+    return px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  };
+  let hex = "";
+  for (let y = 0; y < 8; y++) {
+    let byte = 0;
+    for (let x = 0; x < 8; x++) byte = (byte << 1) | (grey(x, y) > grey(x + 1, y) ? 1 : 0);
+    hex += byte.toString(16).padStart(2, "0");
+  }
+  return hex;
+}

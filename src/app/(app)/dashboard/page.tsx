@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Check, Flame, ListChecks, TrendingDown, TrendingUp, Users, Zap, Leaf } from "lucide-react";
+import { ArrowUpRight, Check, Flame, Gift, ListChecks, TrendingDown, TrendingUp, Users, Zap, Leaf } from "lucide-react";
+import { getRewards } from "@/services/rewards";
 import { GameDeck } from "@/components/gamification/game-deck";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { weekStrip } from "@/lib/calculations/gamification";
@@ -29,9 +30,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [{ snapshots, trend }, { nudges, progress, weather, tasks }] = await Promise.all([
+  const [{ snapshots, trend }, { nudges, progress, weather, tasks }, rewards] = await Promise.all([
     getFootprintView(user.id),
     getActionsView(user),
+    getRewards(user),
   ]);
   const { latest, changePct } = trend;
   const perPerson = latest ? Math.round(latest.totalKg / user.householdSize) : null;
@@ -67,6 +69,17 @@ export default async function DashboardPage() {
           </div>
         ) : null}
       </div>
+
+      {rewards.unscratched > 0 ? (
+        <Link href="/rewards" className="reward-banner">
+          <Gift size={22} aria-hidden="true" />
+          <span>
+            <strong>You have {rewards.unscratched} scratch card{rewards.unscratched === 1 ? "" : "s"} waiting</strong>
+            <span>Earned for checked savings. Tap to scratch.</span>
+          </span>
+          <ArrowUpRight size={18} aria-hidden="true" />
+        </Link>
+      ) : null}
 
       <section className="sunarc-card" aria-label="Your day">
         <SunArc hour={clock} maxC={weather ? weather.today.maxC : null} />

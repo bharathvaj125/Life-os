@@ -13,13 +13,15 @@ import { BillScanner } from "@/components/bills/bill-scanner";
 import { OfficialBill } from "@/components/bills/official-bill";
 import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Landmark, Leaf, ScanLine, Sparkles } from "lucide-react";
+import { OdometerUpload } from "@/components/odometer/odometer-upload";
+import { getOdometerView } from "@/services/odometer";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Gauge, Landmark, Leaf, ScanLine, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
 export default async function FootprintPage() {
   const user = await requireUser();
-  const [{ snapshots, trend }, { completions }, scanned] = await Promise.all([getFootprintView(user.id), getProgress(user.id), scannedPeriods(user.id)]);
+  const [{ snapshots, trend }, { completions }, scanned, odometer] = await Promise.all([getFootprintView(user.id), getProgress(user.id), scannedPeriods(user.id), getOdometerView(user)]);
   const bonusByPeriod = new Map(completions.filter((c) => c.taskId === BILL_SAVINGS_TASK_ID).map((c) => [c.dedupeKey.slice(BILL_SAVINGS_TASK_ID.length + 1), c.points]));
   const eq = user.equipment;
   const show = { lpg: eq ? eq.lpg : true, car: eq ? eq.petrolCar : true, bike: eq ? eq.petrolTwoWheeler : true };
@@ -67,6 +69,10 @@ export default async function FootprintPage() {
 
       <Card title="Scan your bill" className="card-accent-surya" icon={<ScanLine size={20} className="card-icon surya" style={{ margin: 0 }} />}>
         <BillScanner />
+      </Card>
+
+      <Card title="Odometer photo (real km driven)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
+        <OdometerUpload view={odometer} />
       </Card>
 
       <div className="split">

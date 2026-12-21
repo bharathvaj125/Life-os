@@ -1,4 +1,4 @@
-import type { BillProof, Challenge, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
+import type { BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
 
 /**
  * Persistence boundary. Services depend only on this interface, so the local JSON store used for
@@ -48,6 +48,17 @@ export interface Repository {
   setQuoteStatus(id: string, status: QuoteStatus): Promise<QuoteRequest | null>;
   /** Records (or clears, with null) that an administrator checked a vendor against an official list. */
   setVendorVerification(id: string, verification: { verifiedOn: string; verifiedNote: string } | null): Promise<Vendor | null>;
+
+  addOdometerReading(reading: OdometerReading): Promise<void>;
+  listOdometerReadings(filter?: { userId?: string; status?: TaskProofStatus }): Promise<OdometerReading[]>;
+  /** Records the decision and deletes the photo. Returns null when the id does not exist or was already reviewed. */
+  reviewOdometerReading(id: string, status: Exclude<TaskProofStatus, "pending">, reviewedAt: string): Promise<OdometerReading | null>;
+
+  /** Adds cards; a card whose (userId, sourceKey) already exists is skipped. */
+  addRewardCards(cards: RewardCard[]): Promise<void>;
+  listRewardCards(userId: string): Promise<RewardCard[]>;
+  /** Stores what a card held. Only works once: returns null if the card is not this user's or is already scratched. */
+  scratchRewardCard(id: string, userId: string, reward: Required<Pick<RewardCard, "scratchedAt" | "rewardKind" | "rewardPoints" | "rewardLabel">>): Promise<RewardCard | null>;
 
   listVendors(): Promise<Vendor[]>;
   addVendor(vendor: Vendor): Promise<Vendor>;

@@ -27,6 +27,8 @@ function load(): Promise<StoreData> {
       data.taskProofs ??= [];
       data.quoteRequests ??= [];
       data.quoteMessages ??= [];
+      data.odometerReadings ??= [];
+      data.rewardCards ??= [];
       // Public directory entries added after a data file was first written are filled in, once each.
       const known = new Set(data.vendors.map((v) => v.id));
       for (const v of buildPublicDirectory(new Date().toISOString())) if (!known.has(v.id)) data.vendors.push(v);
@@ -199,6 +201,39 @@ export const fileStore: Repository = {
       return v;
     });
   },
+  async addOdometerReading(reading) {
+    await mutate((d) => { d.odometerReadings.push(reading); });
+  },
+  async listOdometerReadings(filter) {
+    return (await load()).odometerReadings.filter((r) => (!filter?.userId || r.userId === filter.userId) && (!filter?.status || r.status === filter.status));
+  },
+  async reviewOdometerReading(id, status, reviewedAt) {
+    return mutate((d) => {
+      const r = d.odometerReadings.find((x) => x.id === id && x.status === "pending");
+      if (!r) return null;
+      Object.assign(r, { status, reviewedAt, image: null });
+      return r;
+    });
+  },
+
+  async addRewardCards(cards) {
+    if (cards.length === 0) return;
+    await mutate((d) => {
+      for (const c of cards) if (!d.rewardCards.some((x) => x.userId === c.userId && x.sourceKey === c.sourceKey)) d.rewardCards.push(c);
+    });
+  },
+  async listRewardCards(userId) {
+    return (await load()).rewardCards.filter((c) => c.userId === userId);
+  },
+  async scratchRewardCard(id, userId, reward) {
+    return mutate((d) => {
+      const c = d.rewardCards.find((x) => x.id === id && x.userId === userId && !x.scratchedAt);
+      if (!c) return null;
+      Object.assign(c, reward);
+      return c;
+    });
+  },
+
   async listVendors() {
     return (await load()).vendors;
   },

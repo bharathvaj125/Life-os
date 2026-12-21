@@ -64,6 +64,11 @@ export const proofSchema = z.object({
   image: z.string().max(MAX_PROOF_CHARS, "That photo is too large. Try again with a smaller one.").regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/, "Send the photo as a JPEG image."),
 });
 export const proofReviewSchema = z.object({ decision: z.enum(["approved", "rejected"]) });
+export const odometerSchema = proofSchema.extend({
+  vehicle: z.enum(["car", "two-wheeler"], "Choose car or two-wheeler"),
+  reading: z.number("Enter the odometer reading").int("Enter whole kilometres").min(0, "Enter the odometer reading").max(9_999_999, "That reading is too large"),
+  fingerprint: z.string().regex(/^[0-9a-f]{16}$/, "The photo could not be checked. Take it again."),
+});
 
 /** A household asking one installer for help. The first message is the request itself. */
 export const quoteRequestSchema = z.object({

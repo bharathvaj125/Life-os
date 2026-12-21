@@ -16,6 +16,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/dashboard", label: "Overview", icon: "LayoutDashboard" },
     { href: "/footprint", label: "Footprint", icon: "Leaf" },
     { href: "/actions", label: "Actions", icon: "ListChecks" },
+    { href: "/rewards", label: "Rewards", icon: "Gift" },
     { href: "/schedule", label: "Cleanest hour", icon: "Clock" },
     { href: "/community", label: "Community", icon: "Users" },
     { href: "/resources", label: "Solar", icon: "Sun" },

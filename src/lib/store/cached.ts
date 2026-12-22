@@ -21,10 +21,12 @@ const READS = new Set<keyof Repository>([
   "listVendors",
   "listOdometerReadings",
   "listRewardCards",
+  "countPrizesSince",
+  "findVoucher",
 ]);
 
 /** Reads that must never be served from memory: sign-in checks a password hash. */
-const NEVER_CACHE = new Set<keyof Repository>(["getCredentials"]);
+const NEVER_CACHE = new Set<keyof Repository>(["getCredentials", "countPrizesSince", "findVoucher"]);
 
 const copy = <T>(v: T): T => (Array.isArray(v) ? ([...v] as T) : v);
 

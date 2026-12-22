@@ -7,13 +7,20 @@ import type { CardView, Reward } from "@/lib/calculations/rewards";
 
 const ICON = { points: Coins, badge: Award, offer: Tag, thanks: Smile } as const;
 
-function Prize({ reward }: { reward: Reward }) {
+function Prize({ reward, voucher }: { reward: Reward; voucher?: CardView["voucher"] }) {
   const Icon = ICON[reward.kind];
   return (
     <div className={`scratch-prize prize-${reward.kind}`}>
       <Icon size={30} aria-hidden="true" />
       <strong>{reward.kind === "points" ? `+${reward.points}` : reward.label}</strong>
-      <span>{reward.kind === "points" ? "reward points" : reward.kind === "offer" ? "Sample offer · not redeemable yet" : reward.kind === "badge" ? "Added to your profile" : "Thanks for logging honestly"}</span>
+      {reward.kind === "offer" && voucher ? (
+        <span>
+          Voucher <b className="voucher-code">{voucher.code}</b>
+          {voucher.demo ? " · sample" : ""}
+        </span>
+      ) : (
+        <span>{reward.kind === "points" ? "reward points" : reward.kind === "offer" ? "Prize voucher · see My vouchers" : reward.kind === "badge" ? "Added to your profile" : "Thanks for logging honestly"}</span>
+      )}
     </div>
   );
 }
@@ -25,6 +32,7 @@ function Prize({ reward }: { reward: Reward }) {
 export function ScratchCard({ card, onReveal }: { card: CardView; onReveal?: (reward: Reward) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [reward, setReward] = useState<Reward | null>(card.reward ?? null);
+  const [voucher, setVoucher] = useState(card.voucher);
   const [error, setError] = useState<string | null>(null);
   const [cleared, setCleared] = useState(card.scratched);
   const asked = useRef(false);
@@ -62,6 +70,7 @@ export function ScratchCard({ card, onReveal }: { card: CardView; onReveal?: (re
       return;
     }
     setReward(res.data.reward);
+    setVoucher(res.data.voucher);
     onReveal?.(res.data.reward);
   }
 
@@ -101,7 +110,7 @@ export function ScratchCard({ card, onReveal }: { card: CardView; onReveal?: (re
   return (
     <div className={`scratch-card${done ? " is-open" : ""}`}>
       <div className="scratch-face">
-        {reward ? <Prize reward={reward} /> : <div className="scratch-prize"><Gift size={30} aria-hidden="true" /><span>…</span></div>}
+        {reward ? <Prize reward={reward} voucher={voucher} /> : <div className="scratch-prize"><Gift size={30} aria-hidden="true" /><span>…</span></div>}
         {!cleared ? (
           <canvas
             ref={canvas}

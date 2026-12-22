@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Award, Gift, Leaf, Lock, Percent, ShieldCheck, ShoppingBag, Tag } from "lucide-react";
+import { Award, Gift, Leaf, ListOrdered, Lock, Percent, ShieldCheck, ShoppingBag, Ticket } from "lucide-react";
 import { ScratchDeck } from "@/components/rewards/scratch-card";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
-import { REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
+import { GREEN_POINTS_BY_TASK, PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
+import { PRIZES, VOUCHER_DAYS } from "@/lib/calculations/prizes";
+import { getTask } from "@/features/gamification/tasks";
 import { num } from "@/lib/format";
-import { getRewards } from "@/services/rewards";
+import { getRewards, prizeStatus } from "@/services/rewards";
 
 export const metadata: Metadata = { title: "Rewards" };
 
 export default async function RewardsPage() {
   const user = await requireUser();
-  const rewards = await getRewards(user);
+  const [rewards, stock] = await Promise.all([getRewards(user), prizeStatus()]);
+  const vouchers = rewards.cards.filter((c) => c.voucher && c.reward);
+  const dmy = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const g = rewards.green;
 
   return (
@@ -20,7 +24,7 @@ export default async function RewardsPage() {
       <p className="eyebrow">Rewards</p>
       <h1>Green points for real carbon cuts</h1>
       <p className="intro">
-        You earn about one green point for every kg of CO₂ your home really cuts: from bills that show fewer units, and from changes an administrator checked on a photo (LED lights, a BLDC fan, a solar water heater, rooftop solar). Scratch cards add a little luck on top. Tick-boxes alone earn nothing here.
+        You earn about one green point for every kg of CO₂ your home really cuts: from bills that show fewer units, and from changes an administrator checked on a photo (LED lights, a BLDC fan, a solar water heater, rooftop solar). Scratch cards add a little luck on top, and can hold real prizes: a free BLDC fan, a free LED tube light, ₹2,000 off a solar water heater or a free solar site survey. Tick-boxes alone earn nothing here.
       </p>
 
       <div className="green-wallet">
@@ -65,29 +69,86 @@ export default async function RewardsPage() {
         <ScratchDeck cards={rewards.cards} initialPoints={g.total} />
       </Card>
 
+      <Card title="My prize vouchers" className="card-accent-green" icon={<Ticket size={20} className="card-icon" style={{ margin: 0 }} />}>
+        {vouchers.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>Prizes you win on scratch cards show up here with their voucher code.</p>
+        ) : (
+          <ul className="voucher-list">
+            {vouchers.map((c) => {
+              const v = c.voucher!;
+              const prize = PRIZES.find((p) => p.id === c.reward?.prizeId);
+              return (
+                <li key={c.id} className={`voucher ${v.state}`}>
+                  <div>
+                    <strong>{c.reward?.label}</strong>
+                    {prize ? <span className="muted">{prize.terms}</span> : null}
+                    <span className="muted">
+                      {v.state === "valid" ? `Use by ${dmy(v.expiresAt)}` : v.state === "redeemed" ? `Used on ${dmy(v.redeemedAt ?? v.expiresAt)}` : `Expired on ${dmy(v.expiresAt)}`}
+                      {v.demo ? " · sample voucher from a demo household" : ""}
+                    </span>
+                  </div>
+                  <div className="voucher-side">
+                    <b className="voucher-code">{v.code}</b>
+                    <span className={`chip ${v.state === "valid" ? "" : "warn"}`}>{v.state === "valid" ? "Valid" : v.state === "redeemed" ? "Used" : "Expired"}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
+          To use a voucher, pick an approved vendor on the <Link className="text-link" href="/vendors">Vendors</Link> page who offers that service and show them the code. They check it in LiFE-OS and hand over the prize; each code works once, for {VOUCHER_DAYS} days. Afterwards, send a photo of the new fan, light or heater on the Actions page to earn its green points.
+        </p>
+      </Card>
+
+      <Card title="How you earn points" icon={<ListOrdered size={20} className="card-icon" style={{ margin: 0 }} />}>
+        <ul className="odds-list">
+          <li><span>Bill shows fewer units than the month before (5% to 50% less)</span><strong>1 per kg CO₂ cut</strong></li>
+          {Object.entries(GREEN_POINTS_BY_TASK).map(([id, pts]) => (
+            <li key={id}><span>{getTask(id)?.title ?? id} (photo checked by an administrator)</span><strong>{num(pts)}</strong></li>
+          ))}
+          <li><span>Scratch cards (from a checked bill, photo, odometer reading or 7-day streak)</span><strong>0 to 100</strong></li>
+        </ul>
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
+          Leaderboard points for daily habits are separate: they show on the Actions and Community pages and never turn into prizes.
+        </p>
+      </Card>
+
       <div className="split">
-        <Card title="Badges and offers" icon={<Award size={20} className="card-icon" style={{ margin: 0 }} />}>
-          {rewards.badges.length === 0 && rewards.offers.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Badges and offers you win show up here.</p>
-          ) : (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+        <Card title="Prizes this month" icon={<Award size={20} className="card-icon" style={{ margin: 0 }} />}>
+          <ul className="odds-list">
+            {PRIZES.map((p) => {
+              const s = stock.find((x) => x.id === p.id);
+              return (
+                <li key={p.id}>
+                  <span>
+                    {p.title} · worth ₹{num(p.worthInr)}
+                    <br />
+                    <small className="muted">{s?.sponsor ? `Sponsored by ${s.sponsor}` : "No sponsor yet"}</small>
+                  </span>
+                  <strong>{s?.sponsor ? `${s.left} of ${s.perMonth} left` : "—"}</strong>
+                </li>
+              );
+            })}
+          </ul>
+          {rewards.badges.length ? (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
               {rewards.badges.map((b) => <span key={b} className="chip"><Award size={12} aria-hidden="true" /> {b}</span>)}
-              {rewards.offers.map((o, i) => <span key={`${o}-${i}`} className="chip warn"><Tag size={12} aria-hidden="true" /> {o} · sample</span>)}
             </div>
-          )}
-          <p className="muted" style={{ margin: "12px 0 0", fontSize: "12.5px" }}>
-            Offers are samples for now: no partner has signed up yet, so they cannot be redeemed. Nothing on this page is cash.
+          ) : null}
+          <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
+            A sponsor (a vendor, a manufacturer or a CSR fund) pays for each prize, so each one has a monthly stock. When a prize has no sponsor or runs out, the card gives {PRIZE_FALLBACK_POINTS} points instead. Nothing on this page is cash.
           </p>
         </Card>
 
         <Card title="Scratch card odds" icon={<Percent size={20} className="card-icon" style={{ margin: 0 }} />}>
           <ul className="odds-list">
             {REWARD_ODDS.map((o) => (
-              <li key={o.label}><span>{o.label}</span><strong>{o.weight}%</strong></li>
+              <li key={o.label}><span>{o.label}{o.prizeId ? " *" : ""}</span><strong>{(o.weight / 10).toLocaleString("en-IN")}%</strong></li>
             ))}
           </ul>
           <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px", display: "flex", gap: "6px" }}>
-            <ShieldCheck size={14} aria-hidden="true" style={{ flex: "none", marginTop: "2px" }} /> The server decides what a card holds at the moment you scratch it, so the app cannot be tricked into a better prize. Each checked step earns one card only.
+            <ShieldCheck size={14} aria-hidden="true" style={{ flex: "none", marginTop: "2px" }} /> * Prizes come only on cards earned by a checked carbon cut: a bill with fewer units, or an approved photo or odometer reading. The server decides what a card holds at the moment you scratch it, so the app cannot be tricked into a better prize.
           </p>
         </Card>
       </div>

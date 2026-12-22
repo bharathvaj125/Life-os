@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, Clock, Gift, MessageSquare, House, LayoutDashboard, Leaf, ListChecks, MapPin, ShieldCheck, Store, Sun, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Camera, Clock, Gift, MessageSquare, House, LayoutDashboard, Leaf, ListChecks, MapPin, ShieldCheck, Store, Sun, Ticket, TrendingUp, Trophy, Users, type LucideIcon } from "lucide-react";
 import type { NavItem } from "@/lib/nav";
 
-const ICONS: Record<string, LucideIcon> = { LayoutDashboard, Leaf, ListChecks, Gift, Clock, Users, Sun, Store, House, Camera, MessageSquare, MapPin, ShieldCheck, TrendingUp, Trophy };
+const ICONS: Record<string, LucideIcon> = { LayoutDashboard, Leaf, ListChecks, Gift, Clock, Users, Sun, Store, House, Camera, MessageSquare, MapPin, ShieldCheck, TrendingUp, Trophy, Ticket };
 
 /** The floating menu at the bottom of every signed-in screen. The page you are on is highlighted. */
 export function Dock({ items }: { items: NavItem[] }) {

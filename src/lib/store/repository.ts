@@ -1,5 +1,7 @@
 import type { BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
 
+export type ScratchResult = Required<Pick<RewardCard, "scratchedAt" | "rewardKind" | "rewardPoints" | "rewardLabel">> & Pick<RewardCard, "prizeId" | "voucherCode" | "voucherExpiresAt">;
+
 /**
  * Persistence boundary. Services depend only on this interface, so the local JSON store used for
  * development and demos can be swapped for Supabase PostgreSQL without touching business logic.
@@ -58,7 +60,12 @@ export interface Repository {
   addRewardCards(cards: RewardCard[]): Promise<void>;
   listRewardCards(userId: string): Promise<RewardCard[]>;
   /** Stores what a card held. Only works once: returns null if the card is not this user's or is already scratched. */
-  scratchRewardCard(id: string, userId: string, reward: Required<Pick<RewardCard, "scratchedAt" | "rewardKind" | "rewardPoints" | "rewardLabel">>): Promise<RewardCard | null>;
+  scratchRewardCard(id: string, userId: string, reward: ScratchResult): Promise<RewardCard | null>;
+  /** How many vouchers for this prize were won since this moment, across all households (the monthly stock). */
+  countPrizesSince(prizeId: string, sinceIso: string): Promise<number>;
+  findVoucher(code: string): Promise<RewardCard | null>;
+  /** Marks a voucher as handed over. Only works once, and only before it expires: returns null otherwise. */
+  redeemVoucher(code: string, vendorId: string, at: string): Promise<RewardCard | null>;
 
   listVendors(): Promise<Vendor[]>;
   addVendor(vendor: Vendor): Promise<Vendor>;

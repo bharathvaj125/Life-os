@@ -48,7 +48,7 @@ const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.pe
 const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
 
 const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
-const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined });
+const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined, prizeId: (r.prize_id as string | null) ?? undefined, voucherCode: (r.voucher_code as string | null) ?? undefined, voucherExpiresAt: (r.voucher_expires_at as string | null) ?? undefined, redeemedAt: (r.redeemed_at as string | null) ?? undefined, redeemedBy: (r.redeemed_by as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
 const toMessage = (r: Row): QuoteMessage => ({ id: r.id as string, requestId: r.request_id as string, authorId: r.author_id as string, authorRole: r.author_role as QuoteMessage["authorRole"], body: r.body as string, createdAt: r.created_at as string });
@@ -198,10 +198,39 @@ export function supabaseStore(): Repository {
     async scratchRewardCard(id, userId, reward) {
       const { data, error } = await db()
         .from("reward_cards")
-        .update({ scratched_at: reward.scratchedAt, reward_kind: reward.rewardKind, reward_points: reward.rewardPoints, reward_label: reward.rewardLabel })
+        .update({
+          scratched_at: reward.scratchedAt,
+          reward_kind: reward.rewardKind,
+          reward_points: reward.rewardPoints,
+          reward_label: reward.rewardLabel,
+          ...(reward.prizeId ? { prize_id: reward.prizeId, voucher_code: reward.voucherCode, voucher_expires_at: reward.voucherExpiresAt } : {}),
+        })
         .eq("id", id)
         .eq("user_id", userId)
         .is("scratched_at", null)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      return data ? toCard(data) : null;
+    },
+
+    async countPrizesSince(prizeId, sinceIso) {
+      const { count, error } = await db().from("reward_cards").select("id", { count: "exact", head: true }).eq("prize_id", prizeId).gte("scratched_at", sinceIso);
+      if (error) throw error;
+      return count ?? 0;
+    },
+    async findVoucher(code) {
+      const { data, error } = await db().from("reward_cards").select("*").eq("voucher_code", code).maybeSingle();
+      if (error) throw error;
+      return data ? toCard(data) : null;
+    },
+    async redeemVoucher(code, vendorId, at) {
+      const { data, error } = await db()
+        .from("reward_cards")
+        .update({ redeemed_at: at, redeemed_by: vendorId })
+        .eq("voucher_code", code)
+        .is("redeemed_at", null)
+        .gte("voucher_expires_at", at)
         .select("*")
         .maybeSingle();
       if (error) throw error;

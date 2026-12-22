@@ -1,6 +1,7 @@
 import type { BillProof, Completion, OdometerReading, RewardCard, RewardKind, TaskProof } from "@/types";
 import { formatPeriod } from "@/lib/dates";
 import { BILL_SAVINGS_TASK_ID } from "./bill-savings";
+import { PRIZES, voucherState, type VoucherState } from "./prizes";
 
 /** One card per this many days of an unbroken habit streak. */
 export const STREAK_CARD_DAYS = 7;
@@ -29,34 +30,42 @@ export interface Reward {
   kind: RewardKind;
   points: number;
   label: string;
+  /** For "offer" cards: the real prize (see prizes.ts). */
+  prizeId?: string;
 }
 
 const BADGES = ["Meter Reader", "Grid Friend", "Sun Chaser", "Watt Saver", "Green Rider", "Bill Hero"];
-const OFFERS = ["₹300 off a BLDC ceiling fan", "Free rooftop solar site survey", "Free LED tube light", "₹100 Chennai Metro travel card top-up", "₹1,000 off a solar water heater"];
 
-/** The odds, out of 100. Shown on the rewards page so nobody has to guess. */
-export const REWARD_ODDS: { kind: RewardKind; label: string; weight: number; points?: number }[] = [
-  { kind: "points", label: "10 reward points", weight: 30, points: 10 },
-  { kind: "points", label: "20 reward points", weight: 20, points: 20 },
-  { kind: "points", label: "50 reward points", weight: 8, points: 50 },
-  { kind: "points", label: "100 reward points", weight: 2, points: 100 },
-  { kind: "badge", label: "A badge for your profile", weight: 20 },
-  { kind: "offer", label: "A partner offer (sample)", weight: 12 },
-  { kind: "thanks", label: "Better luck next time", weight: 8 },
+/** Points a card gives instead of a prize when the prize has no stock left this month or the card cannot win one. */
+export const PRIZE_FALLBACK_POINTS = 20;
+
+/** The odds, out of 1,000. Shown on the rewards page so nobody has to guess. Prizes come only on cut cards. */
+export const REWARD_ODDS: { kind: RewardKind; label: string; weight: number; points?: number; prizeId?: string }[] = [
+  ...PRIZES.map((p) => ({ kind: "offer" as const, label: p.title, weight: p.per1000, prizeId: p.id })),
+  { kind: "points", label: "10 reward points", weight: 300, points: 10 },
+  { kind: "points", label: "20 reward points", weight: 250, points: 20 },
+  { kind: "points", label: "50 reward points", weight: 100, points: 50 },
+  { kind: "points", label: "100 reward points", weight: 20, points: 100 },
+  { kind: "badge", label: "A badge for your profile", weight: 150 },
+  { kind: "thanks", label: "Better luck next time", weight: 1000 - PRIZES.reduce((n, p) => n + p.per1000, 0) - 670 - 150 },
 ];
 
 /**
- * Picks what a card holds. `roll` is a whole number from 0 to 99 and `pick` any whole number, both from the
- * server's secure random source, so the result can be tested and cannot be chosen by the phone.
+ * Picks what a card holds. `roll` is a whole number from 0 to 999 and `pick` any whole number, both from the
+ * server's secure random source, so the result can be tested and cannot be chosen by the phone. `canWin` says
+ * whether this card may hold that prize now (a cut card, and stock left this month).
  */
-export function rewardFor(roll: number, pick: number): Reward {
+export function rewardFor(roll: number, pick: number, canWin: (prizeId: string) => boolean = () => false): Reward {
   let acc = 0;
   for (const o of REWARD_ODDS) {
     acc += o.weight;
     if (roll < acc) {
+      if (o.kind === "offer" && o.prizeId) {
+        if (canWin(o.prizeId)) return { kind: "offer", points: 0, label: o.label, prizeId: o.prizeId };
+        return { kind: "points", points: PRIZE_FALLBACK_POINTS, label: `${PRIZE_FALLBACK_POINTS} reward points` };
+      }
       if (o.kind === "points") return { kind: "points", points: o.points ?? 0, label: `${o.points} reward points` };
       if (o.kind === "badge") return { kind: "badge", points: 0, label: `${BADGES[pick % BADGES.length]} badge` };
-      if (o.kind === "offer") return { kind: "offer", points: 0, label: OFFERS[pick % OFFERS.length] };
       break;
     }
   }
@@ -70,15 +79,19 @@ export interface CardView {
   scratched: boolean;
   /** Only present after scratching: the phone never learns what an unscratched card holds. */
   reward?: Reward;
+  voucher?: { code: string; expiresAt: string; state: VoucherState; redeemedAt?: string; demo: boolean };
 }
 
-export function toCardView(c: RewardCard): CardView {
+export function toCardView(c: RewardCard, now: Date = new Date()): CardView {
   return {
     id: c.id,
     reason: c.reason,
     createdAt: c.createdAt,
     scratched: Boolean(c.scratchedAt),
-    reward: c.scratchedAt && c.rewardKind ? { kind: c.rewardKind, points: c.rewardPoints ?? 0, label: c.rewardLabel ?? "" } : undefined,
+    reward: c.scratchedAt && c.rewardKind ? { kind: c.rewardKind, points: c.rewardPoints ?? 0, label: c.rewardLabel ?? "", prizeId: c.prizeId } : undefined,
+    voucher: c.scratchedAt && c.voucherCode && c.voucherExpiresAt
+      ? { code: c.voucherCode, expiresAt: c.voucherExpiresAt, state: voucherState(c, now), redeemedAt: c.redeemedAt, demo: c.sourceKey.startsWith("demo:") }
+      : undefined,
   };
 }
 
@@ -140,9 +153,5 @@ export interface StoreItem {
 export const REWARD_STORE: StoreItem[] = [
   { id: "certificate", title: "Green Home certificate", cost: 100, cuts: "Shows the CO₂ your home has cut, from checked bills and photos. Useful for your housing society, school or office.", status: "available", href: "/rewards/certificate" },
   { id: "sapling", title: "A native tree sapling planted for you", cost: 250, cuts: "A neem or pungai tree takes up roughly 10 to 20 kg of CO₂ a year once grown.", status: "pilot" },
-  { id: "led-tube", title: "Free LED tube light", cost: 300, cuts: "Replaces an old 46 W tube: about 40 kg of CO₂ a year.", status: "pilot" },
   { id: "metro-topup", title: "₹100 Chennai Metro travel card top-up", cost: 400, cuts: "About 60 km by metro instead of a car: roughly 8 kg of CO₂.", status: "pilot" },
-  { id: "bldc-fan", title: "₹500 off a BLDC ceiling fan", cost: 600, cuts: "Each fan swapped cuts about 100 kg of CO₂ a year.", status: "pilot" },
-  { id: "solar-survey", title: "Free rooftop solar site survey", cost: 800, cuts: "The first step to the biggest cut a home can make: 1 to 3 tonnes a year.", status: "pilot" },
-  { id: "swh", title: "₹2,000 off a solar water heater", cost: 1500, cuts: "Replaces most geyser use: about 375 kg of CO₂ a year.", status: "pilot" },
 ];

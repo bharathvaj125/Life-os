@@ -233,6 +233,21 @@ export const fileStore: Repository = {
       return c;
     });
   },
+  async countPrizesSince(prizeId, sinceIso) {
+    return (await load()).rewardCards.filter((c) => c.prizeId === prizeId && (c.scratchedAt ?? "") >= sinceIso).length;
+  },
+  async findVoucher(code) {
+    return (await load()).rewardCards.find((c) => c.voucherCode === code) ?? null;
+  },
+  async redeemVoucher(code, vendorId, at) {
+    return mutate((d) => {
+      const c = d.rewardCards.find((x) => x.voucherCode === code && !x.redeemedAt && (x.voucherExpiresAt ?? "") >= at);
+      if (!c) return null;
+      c.redeemedAt = at;
+      c.redeemedBy = vendorId;
+      return c;
+    });
+  },
 
   async listVendors() {
     return (await load()).vendors;

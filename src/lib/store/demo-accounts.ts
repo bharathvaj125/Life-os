@@ -97,7 +97,7 @@ export function buildDemoAccount(key: DemoKey, now: Date): DemoBundle {
 
   let vendor: Vendor | undefined;
   if (key === "installer") {
-    vendor = { id: "demo-vendor-sunrise", name: "Sunrise Solar Works (demo)", city: "Madurai", pincode: "625020", services: ["rooftop-solar", "energy-audit"], status: "approved", isSample: true, ownerUserId: id, createdAt };
+    vendor = { id: "demo-vendor-sunrise", name: "Sunrise Solar Works (demo)", city: "Madurai", pincode: "625020", services: ["rooftop-solar", "solar-water-heater", "efficient-appliances", "energy-audit"], status: "approved", isSample: true, ownerUserId: id, createdAt };
   }
   return { user, snapshots, completions, challengeIds: spec.challenges ?? [], vendor };
 }

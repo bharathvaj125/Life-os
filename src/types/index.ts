@@ -286,6 +286,13 @@ export interface RewardCard {
   /** Reward points for "points" cards. Kept apart from leaderboard points. */
   rewardPoints?: number;
   rewardLabel?: string;
+  /** Real prize vouchers ("offer" cards): which prize, its code and when it runs out. */
+  prizeId?: string;
+  voucherCode?: string;
+  voucherExpiresAt?: string;
+  /** Set when an approved vendor hands over the prize. */
+  redeemedAt?: string;
+  redeemedBy?: string;
 }
 
 export interface StoreData {

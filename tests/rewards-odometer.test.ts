@@ -1,7 +1,8 @@
+import { isCutCard, normaliseCode, parsePrizeStock, voucherCode, voucherState } from "@/lib/calculations/prizes";
 import { describe, expect, it } from "vitest";
 import type { BillProof, Completion, OdometerReading, TaskProof } from "@/types";
 import { checkOdometerReading, distanceFromReadings, hammingHex } from "@/lib/calculations/odometer";
-import { cardSources, REWARD_ODDS, rewardFor, walletPoints } from "@/lib/calculations/rewards";
+import { cardSources, PRIZE_FALLBACK_POINTS, REWARD_ODDS, rewardFor, walletPoints } from "@/lib/calculations/rewards";
 
 const reading = (p: Partial<OdometerReading>): OdometerReading => ({ id: "r", userId: "u", vehicle: "car", reading: 1000, readOn: "2026-11-01", status: "approved", image: null, imageSha256: "x", fingerprint: "0000000000000000", createdAt: "2026-11-01T10:00:00Z", ...p });
 const input = (p: Partial<Parameters<typeof checkOdometerReading>[0]> = {}) => ({ vehicle: "car" as const, reading: 1600, readOn: "2026-12-01", imageSha256: "new", fingerprint: "ffffffffffffffff", ...p });
@@ -37,15 +38,37 @@ describe("odometer checks", () => {
 });
 
 describe("scratch cards", () => {
-  it("odds add up to 100", () => {
-    expect(REWARD_ODDS.reduce((s, o) => s + o.weight, 0)).toBe(100);
+  it("odds add up to 1,000", () => {
+    expect(REWARD_ODDS.reduce((s, o) => s + o.weight, 0)).toBe(1000);
+    expect(REWARD_ODDS.every((o) => o.weight > 0)).toBe(true);
   });
-  it("maps every roll to a reward", () => {
-    expect(rewardFor(0, 0)).toEqual({ kind: "points", points: 10, label: "10 reward points" });
-    expect(rewardFor(59, 0).points).toBe(100);
-    expect(rewardFor(60, 1).kind).toBe("badge");
-    expect(rewardFor(85, 0).kind).toBe("offer");
-    expect(rewardFor(99, 0).kind).toBe("thanks");
+  it("maps every roll to a reward; prizes only when allowed", () => {
+    // Rolls 0-99 are the four prizes (5 + 10 + 40 + 45).
+    expect(rewardFor(0, 0, () => true)).toEqual({ kind: "offer", points: 0, label: "Free BLDC ceiling fan", prizeId: "bldc-fan" });
+    expect(rewardFor(0, 0)).toEqual({ kind: "points", points: PRIZE_FALLBACK_POINTS, label: `${PRIZE_FALLBACK_POINTS} reward points` });
+    expect(rewardFor(99, 0, (id) => id === "led-tube").prizeId).toBe("led-tube");
+    expect(rewardFor(100, 0)).toEqual({ kind: "points", points: 10, label: "10 reward points" });
+    expect(rewardFor(769, 0).points).toBe(100);
+    expect(rewardFor(770, 1).kind).toBe("badge");
+    expect(rewardFor(999, 0).kind).toBe("thanks");
+  });
+  it("makes readable, normalised voucher codes and knows when they lapse", () => {
+    const code = voucherCode(() => 0);
+    expect(code).toBe("LO-2222-2222");
+    expect(normaliseCode("lo 7k3m q9tb")).toBe("LO-7K3M-Q9TB");
+    expect(normaliseCode("7K3MQ9TB")).toBe("LO-7K3M-Q9TB");
+    const now = new Date("2026-12-22T00:00:00Z");
+    expect(voucherState({ voucherExpiresAt: "2027-01-01T00:00:00Z" }, now)).toBe("valid");
+    expect(voucherState({ voucherExpiresAt: "2026-12-01T00:00:00Z" }, now)).toBe("expired");
+    expect(voucherState({ voucherExpiresAt: "2027-01-01T00:00:00Z", redeemedAt: "2026-12-20T00:00:00Z" }, now)).toBe("redeemed");
+  });
+  it("reads prize stock only when a sponsor is named", () => {
+    expect(parsePrizeStock(undefined)).toEqual({});
+    expect(parsePrizeStock("not json")).toEqual({});
+    expect(parsePrizeStock('{"bldc-fan":{"perMonth":5,"sponsor":"Kovai Fans"},"led-tube":{"perMonth":3},"made-up":{"perMonth":9,"sponsor":"x"}}')).toEqual({ "bldc-fan": { perMonth: 5, sponsor: "Kovai Fans" } });
+    expect(isCutCard("savings:bill-savings:2026-11")).toBe(true);
+    expect(isCutCard("streak:7")).toBe(false);
+    expect(isCutCard("bill:2026-11")).toBe(false);
   });
   it("earns cards only for checked things, one each", () => {
     const bills = [{ period: "2026-11", source: "tnpdcl" } as BillProof];

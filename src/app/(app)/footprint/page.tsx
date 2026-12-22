@@ -17,6 +17,8 @@ import { OdometerUpload } from "@/components/odometer/odometer-upload";
 import { getOdometerView } from "@/services/odometer";
 import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/best-cuts";
 import { inr } from "@/lib/format";
+import { AiCoach } from "@/components/footprint/ai-coach";
+import { aiEnabled } from "@/services/ai";
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Gauge, Landmark, Leaf, ScanLine, Sparkles, TrendingDown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
@@ -81,7 +83,7 @@ export default async function FootprintPage() {
           <>
             <p className="muted" style={{ margin: "0 0 12px" }}>
               Worked out from your own units, vehicles and appliances, biggest first. Together these could cut up to about <strong>{num(cutTotal)} kg of CO₂ a year</strong> (some overlap, so the real total is a little lower)
-              {latest.totalKg ? `, against ${num(Math.round(latest.totalKg * 12))} kg a year now` : ""}. Checked changes earn green points: about one per kg.
+              {latest.totalKg ? `, against ${num(Math.round(latest.totalKg * 12))} kg a year now` : ""}. Checked changes earn 10 green points per kg of CO₂ they cut.
             </p>
             <ol className="cuts">
               {cuts.map((c) => (
@@ -107,6 +109,12 @@ export default async function FootprintPage() {
           <p className="muted" style={{ margin: 0 }}>Add your first month below and this shows the changes that would cut the most CO₂ for your home.</p>
         )}
       </Card>
+
+      {aiEnabled() && latest ? (
+        <Card title="Your AI energy coach" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+          <AiCoach />
+        </Card>
+      ) : null}
 
       <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
         <OfficialBill />

@@ -4,9 +4,10 @@ import { Award, Gift, Leaf, ListOrdered, Lock, Percent, ShieldCheck, ShoppingBag
 import { ScratchDeck } from "@/components/rewards/scratch-card";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth/session";
-import { GREEN_POINTS_BY_TASK, PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
+import { PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
 import { PRIZES, VOUCHER_DAYS } from "@/lib/calculations/prizes";
-import { getTask } from "@/features/gamification/tasks";
+import { TASKS } from "@/features/gamification/tasks";
+import { POINTS_PER_KG } from "@/lib/calculations/carbon-points";
 import { num } from "@/lib/format";
 import { getRewards, prizeStatus } from "@/services/rewards";
 
@@ -24,7 +25,7 @@ export default async function RewardsPage() {
       <p className="eyebrow">Rewards</p>
       <h1>Green points for real carbon cuts</h1>
       <p className="intro">
-        You earn about one green point for every kg of CO₂ your home really cuts: from bills that show fewer units, and from changes an administrator checked on a photo (LED lights, a BLDC fan, a solar water heater, rooftop solar). Scratch cards add a little luck on top, and can hold real prizes: a free BLDC fan, a free LED tube light, ₹2,000 off a solar water heater or a free solar site survey. Tick-boxes alone earn nothing here.
+        Every point follows CO₂: you earn 10 green points for each kg your home really cuts, from bills that show fewer units, and from changes an administrator checked on a photo (LED lights, a BLDC fan, a solar water heater, rooftop solar). Scratch cards add a little luck on top, and can hold real prizes: a free BLDC fan, a free LED tube light, ₹2,000 off a solar water heater or a free solar site survey. Tick-boxes alone earn nothing here.
       </p>
 
       <div className="green-wallet">
@@ -101,16 +102,23 @@ export default async function RewardsPage() {
         </p>
       </Card>
 
-      <Card title="How you earn points" icon={<ListOrdered size={20} className="card-icon" style={{ margin: 0 }} />}>
+      <Card title="How you earn points: 10 per kg of CO₂ cut" icon={<ListOrdered size={20} className="card-icon" style={{ margin: 0 }} />}>
         <ul className="odds-list">
-          <li><span>Bill shows fewer units than the month before (5% to 50% less)</span><strong>1 per kg CO₂ cut</strong></li>
-          {Object.entries(GREEN_POINTS_BY_TASK).map(([id, pts]) => (
-            <li key={id}><span>{getTask(id)?.title ?? id} (photo checked by an administrator)</span><strong>{num(pts)}</strong></li>
+          <li><span>Your bill shows fewer units than the month before (5% to 50% less). Each kWh less is 0.71 kg of CO₂.</span><strong>{POINTS_PER_KG} per kg</strong></li>
+          {[...TASKS].sort((x, y) => y.points - x.points).map((t) => (
+            <li key={t.id}>
+              <span>
+                {t.title}
+                {t.proof ? " (photo checked)" : t.cadence === "daily" ? " (each day)" : t.cadence === "weekly" ? " (each week)" : ""}
+                <br />
+                <small className="muted">{t.points ? t.assumption : "Helps the grid at peak time but does not cut CO₂, so it earns no points."}</small>
+              </span>
+              <strong>{num(t.points)}</strong>
+            </li>
           ))}
-          <li><span>Scratch cards (from a checked bill, photo, odometer reading or 7-day streak)</span><strong>0 to 100</strong></li>
         </ul>
         <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-          Leaderboard points for daily habits are separate: they show on the Actions and Community pages and never turn into prizes.
+          Photo-checked changes count their first year&apos;s cut once. Ticked habits nobody can check count a quarter on the leaderboard (half once your bill is scanned). Only bills and photos count towards rewards. Scratch-card points are a small bonus and are not CO₂.
         </p>
       </Card>
 

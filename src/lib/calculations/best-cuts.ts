@@ -1,6 +1,7 @@
 import type { Equipment, RoofAccess } from "@/types";
 import { EMISSION_FACTORS } from "./emission-factors";
 import { estimateSolar } from "./solar";
+import { carbonPoints } from "./carbon-points";
 import { tnBimonthlyBill } from "./tn-tariff";
 
 /**
@@ -50,7 +51,7 @@ export function bestCuts(input: CutInput): Cut[] {
   /** Rupees a year saved by using `kwhYear` fewer units, on this home's own slabs. */
   const billSaving = (kwhYear: number) => Math.round(6 * (tnBimonthlyBill(twoMonth).payable - tnBimonthlyBill(Math.max(0, twoMonth - kwhYear / 6)).payable));
   const cuts: Cut[] = [];
-  const add = (c: Omit<Cut, "greenPoints">) => cuts.push({ ...c, kgPerYear: Math.round(c.kgPerYear), greenPoints: Math.round(c.kgPerYear) });
+  const add = (c: Omit<Cut, "greenPoints">) => cuts.push({ ...c, kgPerYear: Math.round(c.kgPerYear), greenPoints: carbonPoints(c.kgPerYear) });
 
   if (!has("rooftopSolar", false) && input.roofAccess !== "none" && input.monthlyKwh > 0) {
     const s = estimateSolar({ roofAreaM2: input.roofAccess === "shared" ? 25 : 40, monthlyKwh: input.monthlyKwh, shade: "none" });

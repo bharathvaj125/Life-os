@@ -106,7 +106,7 @@ describe("gamification", () => {
     expect(evaluateCompletion(once, new Set([dedupeKeyFor(once, "2026-01-01")]), "2026-12-01").ok).toBe(false);
   });
   it("has no daily ceiling: an active household can pass the daily goal", () => {
-    expect(DAILY_GOAL_POINTS).toBe(80);
+    expect(DAILY_GOAL_POINTS).toBe(20);
     expect(evaluateCompletion(ac, new Set(), "2026-11-03").ok).toBe(true);
   });
   it("counts streaks, allowing today to be still empty", () => {
@@ -117,8 +117,8 @@ describe("gamification", () => {
   });
   it("assigns levels", () => {
     expect(levelFor(0).name).toBe("Seedling");
-    expect(levelFor(160).name).toBe("Sapling");
-    expect(levelFor(5000).nextAt).toBeNull();
+    expect(levelFor(600).name).toBe("Sapling");
+    expect(levelFor(12000).nextAt).toBeNull();
   });
   it("counts only member completions inside the window", () => {
     const ch: Challenge = { id: "c", title: "", description: "", region: "", regionPrefix: null, metric: "actions", target: 4, startsOn: "2026-11-01", endsOn: "2026-11-30" };

@@ -45,9 +45,9 @@ const fromVendor = (v: Vendor) => ({ id: v.id, name: v.name, city: v.city, pinco
 const toProof = (r: Row): BillProof => ({ id: r.id as string, userId: r.user_id as string, period: r.period as string, consumerHash: r.consumer_hash as string, consumerLast4: r.consumer_last4 as string, previousReading: Number(r.previous_reading), currentReading: Number(r.current_reading), multiplier: Number(r.multiplier), units: Number(r.units), amountInr: r.amount_inr == null ? undefined : Number(r.amount_inr), source: r.source as BillProof["source"], details: (r.details as BillProof["details"]) ?? undefined, createdAt: r.created_at as string });
 const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.period, consumer_hash: p.consumerHash, consumer_last4: p.consumerLast4, previous_reading: p.previousReading, current_reading: p.currentReading, multiplier: p.multiplier, units: p.units, amount_inr: p.amountInr ?? null, source: p.source, details: p.details ?? null, created_at: p.createdAt });
 
-const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
+const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 
-const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined });
+const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined, prizeId: (r.prize_id as string | null) ?? undefined, voucherCode: (r.voucher_code as string | null) ?? undefined, voucherExpiresAt: (r.voucher_expires_at as string | null) ?? undefined, redeemedAt: (r.redeemed_at as string | null) ?? undefined, redeemedBy: (r.redeemed_by as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
@@ -145,7 +145,7 @@ export function supabaseStore(): Repository {
     },
 
     async addTaskProof(proof) {
-      const { error } = await db().from("task_proofs").insert({ id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt });
+      const { error } = await db().from("task_proofs").insert({ id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt, ...(proof.aiCheck ? { ai_check: proof.aiCheck } : {}) });
       if (!error) return { ok: true as const };
       if (error.code === "23505") return { ok: false as const, reason: "exists" as const };
       throw error;
@@ -165,12 +165,12 @@ export function supabaseStore(): Repository {
     },
 
     async addOdometerReading(r) {
-      const { error } = await db().from("odometer_readings").insert({ id: r.id, user_id: r.userId, vehicle: r.vehicle, reading: r.reading, read_on: r.readOn, status: r.status, image: r.image, image_sha256: r.imageSha256, fingerprint: r.fingerprint, created_at: r.createdAt });
+      const { error } = await db().from("odometer_readings").insert({ id: r.id, user_id: r.userId, vehicle: r.vehicle, reading: r.reading, read_on: r.readOn, status: r.status, image: r.image, image_sha256: r.imageSha256, fingerprint: r.fingerprint, created_at: r.createdAt, ...(r.aiCheck ? { ai_check: r.aiCheck } : {}) });
       if (error) throw error;
     },
     async listOdometerReadings(filter) {
       // Photos are only needed for the review queue; everything else reads the small columns.
-      const columns = filter?.status === "pending" ? "*" : "id, user_id, vehicle, reading, read_on, status, image_sha256, fingerprint, created_at, reviewed_at";
+      const columns = filter?.status === "pending" ? "*" : "id, user_id, vehicle, reading, read_on, status, image_sha256, fingerprint, created_at, reviewed_at, ai_check";
       let query = db().from("odometer_readings").select(columns);
       if (filter?.userId) query = query.eq("user_id", filter.userId);
       if (filter?.status) query = query.eq("status", filter.status);

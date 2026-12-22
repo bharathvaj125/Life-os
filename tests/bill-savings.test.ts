@@ -17,14 +17,14 @@ describe("bill-based savings bonus", () => {
     expect(bonus?.reductionPct).toBe(15);
     expect(bonus?.kwhSaved).toBe(45);
     expect(bonus?.impactKg).toBe(32); // 45 kWh x 0.71
-    expect(bonus?.points).toBe(50);
+    expect(bonus?.points).toBe(320); // 10 points per kg of CO₂
     expect(bonus?.dedupeKey).toBe(billSavingsKey("2026-11"));
     expect(bonus?.dedupeKey.startsWith(`${BILL_SAVINGS_TASK_ID}:`)).toBe(true);
   });
   it("scales points with the size of the drop", () => {
-    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 280), TODAY)?.points).toBe(30); // 6.7%
-    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 270), TODAY)?.points).toBe(50); // 10%
-    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 230), TODAY)?.points).toBe(70); // 23%
+    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 280), TODAY)?.points).toBe(142); // 20 kWh less, 14.2 kg
+    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 270), TODAY)?.points).toBe(213); // 30 kWh less, 21.3 kg
+    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 230), TODAY)?.points).toBe(497); // 70 kWh less, 49.7 kg
   });
   it("gives nothing for small drops, rises, or no drop", () => {
     expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 290), TODAY)).toBeNull(); // 3.3%
@@ -33,7 +33,7 @@ describe("bill-based savings bonus", () => {
   });
   it("ignores implausible drops that look like typos or an empty home", () => {
     expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 100), TODAY)).toBeNull(); // 67%
-    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 150), TODAY)?.points).toBe(70); // exactly 50%
+    expect(evaluateBillSavings(snap("2026-10", 300), snap("2026-11", 150), TODAY)?.points).toBe(1065); // exactly 50%
   });
   it("needs the calendar month just before, not any earlier month", () => {
     expect(evaluateBillSavings(snap("2026-08", 300), snap("2026-11", 200), TODAY)).toBeNull();
@@ -45,6 +45,6 @@ describe("bill-based savings bonus", () => {
     expect(evaluateBillSavings(snap("2026-11", 300), snap("2026-12", 250), TODAY)).toBeNull();
   });
   it("crosses a year boundary", () => {
-    expect(evaluateBillSavings(snap("2026-12", 300), snap("2027-01", 250), "2027-01")?.points).toBe(50); // 16.7%
+    expect(evaluateBillSavings(snap("2026-12", 300), snap("2027-01", 250), "2027-01")?.points).toBe(355); // 16.7%
   });
 });

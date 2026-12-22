@@ -1,6 +1,9 @@
 import type { BillProof, Completion, OdometerReading, RewardCard, RewardKind, TaskProof } from "@/types";
 import { formatPeriod } from "@/lib/dates";
 import { BILL_SAVINGS_TASK_ID } from "./bill-savings";
+import { carbonPoints } from "./carbon-points";
+import { impactKgOf } from "./gamification";
+import { getTask } from "@/features/gamification/tasks";
 import { PRIZES, voucherState, type VoucherState } from "./prizes";
 
 /** One card per this many days of an unbroken habit streak. */
@@ -98,41 +101,36 @@ export function toCardView(c: RewardCard, now: Date = new Date()): CardView {
 /** Reward points from scratched cards. Kept apart from leaderboard points so luck never changes a ranking. */
 export const walletPoints = (cards: RewardCard[]) => cards.reduce((sum, c) => sum + (c.scratchedAt && c.rewardKind === "points" ? c.rewardPoints ?? 0 : 0), 0);
 
-/**
- * Green points for a checked change, about one per kg of CO₂ it cuts in its first year. Only photos an administrator
- * approved count, and each task counts once.
- */
-export const GREEN_POINTS_BY_TASK: Record<string, number> = {
-  "led-swap": 150,
-  "bee-appliance": 150,
-  "bldc-fan": 300,
-  "solar-water-heater": 375,
-  "solar-installed": 2000,
-};
-
 export interface GreenPoints {
   total: number;
   /** One per kg of CO₂ cut, worked out from bills that show fewer units. */
   fromBills: number;
   /** From changes an administrator checked on a photo. */
   fromPhotos: number;
-  /** From scratch cards. */
+  /** Bonus points from scratch cards: luck, not CO₂. */
   fromCards: number;
   /** kg of CO₂ the checked changes cut, for the certificate. */
   verifiedKg: number;
 }
 
-/** Points come from checked carbon cuts first, and luck only adds a little on top. */
+/**
+ * Green points: 10 per kg of CO₂ from checked cuts only (bills with fewer units, photos an administrator approved),
+ * plus bonus points from scratch cards, which are luck and shown apart.
+ */
 export function greenPoints(cards: RewardCard[], completions: Pick<Completion, "taskId" | "impactKg">[]): GreenPoints {
-  let fromBills = 0;
-  let fromPhotos = 0;
+  let billKg = 0;
+  let photoKg = 0;
   for (const c of completions) {
-    if (c.taskId === BILL_SAVINGS_TASK_ID) fromBills += Math.max(0, c.impactKg);
-    else fromPhotos += GREEN_POINTS_BY_TASK[c.taskId] ?? 0;
+    if (c.taskId === BILL_SAVINGS_TASK_ID) billKg += Math.max(0, c.impactKg);
+    else {
+      const task = getTask(c.taskId);
+      if (task?.proof) photoKg += impactKgOf(task);
+    }
   }
-  fromBills = Math.round(fromBills);
+  const fromBills = carbonPoints(billKg);
+  const fromPhotos = carbonPoints(photoKg);
   const fromCards = walletPoints(cards);
-  return { total: fromBills + fromPhotos + fromCards, fromBills, fromPhotos, fromCards, verifiedKg: fromBills + fromPhotos };
+  return { total: fromBills + fromPhotos + fromCards, fromBills, fromPhotos, fromCards, verifiedKg: Math.round(billKg + photoKg) };
 }
 
 export interface StoreItem {
@@ -151,7 +149,7 @@ export interface StoreItem {
  * nobody is promised something the app cannot give yet. Points are kept until then.
  */
 export const REWARD_STORE: StoreItem[] = [
-  { id: "certificate", title: "Green Home certificate", cost: 100, cuts: "Shows the CO₂ your home has cut, from checked bills and photos. Useful for your housing society, school or office.", status: "available", href: "/rewards/certificate" },
-  { id: "sapling", title: "A native tree sapling planted for you", cost: 250, cuts: "A neem or pungai tree takes up roughly 10 to 20 kg of CO₂ a year once grown.", status: "pilot" },
-  { id: "metro-topup", title: "₹100 Chennai Metro travel card top-up", cost: 400, cuts: "About 60 km by metro instead of a car: roughly 8 kg of CO₂.", status: "pilot" },
+  { id: "certificate", title: "Green Home certificate", cost: 1000, cuts: "Shows the CO₂ your home has cut, from checked bills and photos. Useful for your housing society, school or office.", status: "available", href: "/rewards/certificate" },
+  { id: "sapling", title: "A native tree sapling planted for you", cost: 2500, cuts: "A neem or pungai tree takes up roughly 10 to 20 kg of CO₂ a year once grown.", status: "pilot" },
+  { id: "metro-topup", title: "₹100 Chennai Metro travel card top-up", cost: 4000, cuts: "About 60 km by metro instead of a car: roughly 8 kg of CO₂.", status: "pilot" },
 ];

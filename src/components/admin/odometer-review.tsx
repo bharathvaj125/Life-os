@@ -5,6 +5,7 @@ import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
 import type { PendingOdometer } from "@/services/odometer";
+import { AiCheckNote } from "./ai-check-note";
 
 export function OdometerReview({ readings, canReview }: { readings: PendingOdometer[]; canReview: boolean }) {
   const { pending, error, run } = useAction();
@@ -26,6 +27,7 @@ export function OdometerReview({ readings, canReview }: { readings: PendingOdome
           {/* A data URL from our own database: nothing for the image optimiser to fetch. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={r.image} alt={`Odometer photo from ${r.displayName}`} style={{ maxWidth: "100%", maxHeight: "360px", borderRadius: "10px", objectFit: "contain", background: "var(--sand-50)" }} />
+          <AiCheckNote check={r.aiCheck} />
           <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>Approve only if the photo is a real odometer and clearly shows {r.reading.toLocaleString("en-IN")}.</p>
           <div className="toolbar">
             <Button type="button" disabled={pending || !canReview} onClick={() => decide(r.id, "approved")}>Approve reading</Button>

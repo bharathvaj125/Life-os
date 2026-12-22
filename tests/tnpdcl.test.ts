@@ -139,7 +139,7 @@ describe("Savings bonus for two-month bills", () => {
   const snap = (period: string, kwh: number): Snapshot => ({ id: period, userId: "u", period, electricityKwh: kwh, lpgCylinders: 0, carKm: 0, bikeKm: 0, publicKm: 0, electricityKg: 0, lpgKg: 0, transportKg: 0, totalKg: 0, createdAt: "" }) as unknown as Snapshot;
 
   it("compares with the bill two months before when the bill covers two months", () => {
-    expect(evaluateBillSavings(snap("2026-09", 100), snap("2026-11", 85), "2026-12", 2)?.points).toBe(50);
+    expect(evaluateBillSavings(snap("2026-09", 100), snap("2026-11", 85), "2026-12", 2)?.points).toBe(106);
     expect(evaluateBillSavings(snap("2026-09", 100), snap("2026-11", 85), "2026-12", 1)).toBeNull();
   });
 });

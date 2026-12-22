@@ -5,6 +5,7 @@ import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
 import type { PendingProof } from "@/services/proofs";
+import { AiCheckNote } from "./ai-check-note";
 
 export function ProofReview({ proofs, canReview }: { proofs: PendingProof[]; canReview: boolean }) {
   const { pending, error, run } = useAction();
@@ -25,6 +26,7 @@ export function ProofReview({ proofs, canReview }: { proofs: PendingProof[]; can
           {/* A data URL from our own database, so the plain img tag is right here: there is nothing for the image optimiser to fetch. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={p.image} alt={`Photo for ${p.taskTitle} from ${p.displayName}`} style={{ maxWidth: "100%", maxHeight: "360px", borderRadius: "10px", objectFit: "contain", background: "var(--sand-50)" }} />
+          <AiCheckNote check={p.aiCheck} />
           <div className="toolbar">
             <Button type="button" disabled={pending || !canReview} onClick={() => decide(p.id, "approved")}>Approve and award points</Button>
             <Button type="button" disabled={pending || !canReview} onClick={() => decide(p.id, "rejected")}>Reject</Button>

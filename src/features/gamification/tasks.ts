@@ -1,17 +1,19 @@
 import type { Equipment, RoofAccess, Task } from "@/types";
+import { carbonPoints } from "@/lib/calculations/carbon-points";
+import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 
-/** Task catalogue. Savings are per completion and self-reported, so each one lists its assumption. */
-export const TASKS: Task[] = [
+/** Task catalogue. Savings are per completion, so each one lists its assumption. Points are worked out from the saving below. */
+const CATALOGUE: Task[] = [
   { id: "ac-setpoint", title: "Run the AC at 24–26 °C today", description: "Set the thermostat no lower than 24 °C.", category: "energy", cadence: "daily", points: 10, kwhSaved: 1, kgSaved: 0, assumption: "About 8 hours of AC, roughly 6% saved per degree, 2 degrees warmer, 1.2 kW average draw." },
   { id: "peak-shift", title: "Run heavy appliances outside 6–10 PM", description: "Move the washing machine, geyser or iron to off-peak hours.", category: "energy", cadence: "daily", points: 15, kwhSaved: 0, kgSaved: 0, assumption: "Eases peak demand but does not cut units, so no kWh saving is claimed." },
   { id: "standby-off", title: "Switch standby devices off at the socket", description: "TV, set-top box, chargers and the printer.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.3, kgSaved: 0, assumption: "About 15 W of standby load for 20 hours." },
   { id: "geyser-short", title: "Cut the geyser time by 10 minutes", description: "Switch off before the water is fully hot and use the stored heat.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.5, kgSaved: 0, assumption: "A 3 kW geyser running 10 minutes less." },
   { id: "air-dry", title: "Air-dry the laundry this week", description: "Skip the dryer for a week.", category: "energy", cadence: "weekly", points: 20, kwhSaved: 4, kgSaved: 0, assumption: "Two dryer loads at about 2 kWh each." },
-  { id: "led-swap", title: "Replace old bulbs with LEDs", description: "Swap incandescent or CFL bulbs in the rooms you use most.", category: "energy", cadence: "once", points: 40, kwhSaved: 30, kgSaved: 0, assumption: "Four bulbs, 50 W saved each, 5 hours a day, counted once for one month.", proof: "photo" },
-  { id: "bee-appliance", title: "Buy a BEE 5-star appliance", description: "Replace an old fridge, AC or fan with a 5-star rated one. Send a photo of its energy label.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. No saving is claimed until it shows on your bill.", proof: "photo" },
-  { id: "bldc-fan", title: "Switch to a BLDC ceiling fan", description: "Replace an old ceiling fan with a BEE 5-star BLDC fan. Send a photo of the fan's box or label.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. An old fan draws about 75 W and a BLDC fan about 30 W; the saving shows on your bill.", proof: "photo" },
-  { id: "solar-water-heater", title: "Install a solar water heater", description: "Replace the electric geyser with a solar water heater. Send a photo of the heater on your roof.", category: "energy", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. A 100-litre heater replaces most geyser use; the saving shows on your bill.", proof: "photo" },
-  { id: "solar-installed", title: "Get rooftop solar installed", description: "Send a photo of your installed panels or the inverter. An administrator checks it.", category: "community", cadence: "once", points: 40, kwhSaved: 0, kgSaved: 0, assumption: "A reviewed photo earns the points. Real generation shows up on your meter and bill.", proof: "photo" },
+  { id: "led-swap", title: "Replace old bulbs with LEDs", description: "Swap incandescent or CFL bulbs in the rooms you use most.", category: "energy", cadence: "once", points: 40, kwhSaved: 219, kgSaved: 0, assumption: "First year: four lights, 25 W saved each, 6 hours a day (219 kWh). Counted once, when the photo is approved.", proof: "photo" },
+  { id: "bee-appliance", title: "Buy a BEE 5-star appliance", description: "Replace an old fridge, AC or fan with a 5-star rated one. Send a photo of its energy label.", category: "energy", cadence: "once", points: 40, kwhSaved: 200, kgSaved: 0, assumption: "First year: a 5-star fridge or AC uses about 200 kWh a year less than a 10-year-old one. Counted once, when the photo is approved.", proof: "photo" },
+  { id: "bldc-fan", title: "Switch to a BLDC ceiling fan", description: "Replace an old ceiling fan with a BEE 5-star BLDC fan. Send a photo of the fan's box or label.", category: "energy", cadence: "once", points: 40, kwhSaved: 178, kgSaved: 0, assumption: "First year, one fan: 45 W saved (75 W old fan against 30 W BLDC), 12 hours a day, 330 days (178 kWh). Counted once, when the photo is approved.", proof: "photo" },
+  { id: "solar-water-heater", title: "Install a solar water heater", description: "Replace the electric geyser with a solar water heater. Send a photo of the heater on your roof.", category: "energy", cadence: "once", points: 40, kwhSaved: 528, kgSaved: 0, assumption: "First year: a 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun (528 kWh). Counted once, when the photo is approved.", proof: "photo" },
+  { id: "solar-installed", title: "Get rooftop solar installed", description: "Send a photo of your installed panels or the inverter. An administrator checks it.", category: "community", cadence: "once", points: 40, kwhSaved: 1494, kgSaved: 0, assumption: "First year for the smallest system, 1 kW: 1,494 kWh a year in Tamil Nadu (PVGIS). A bigger system cuts more, and that shows on your bill. Counted once, when the photo is approved.", proof: "photo" },
   { id: "transit-day", title: "Leave the car at home for a day", description: "Use the bus, metro, a shared ride or walk.", category: "mobility", cadence: "weekly", points: 25, kwhSaved: 0, kgSaved: 1.4, assumption: "A 10 km trip by public transport instead of by car." },
   { id: "pressure-cook", title: "Use a pressure cooker for a meal", description: "Dal, rice or vegetables in a pressure cooker.", category: "cooking", cadence: "daily", points: 10, kwhSaved: 0, kgSaved: 0.15, assumption: "About 0.05 kg less LPG per meal." },
   { id: "join-challenge", title: "Join a community challenge", description: "Pick a goal on the Community page.", category: "community", cadence: "once", points: 20, kwhSaved: 0, kgSaved: 0, assumption: "Participation only, no saving claimed." },
@@ -20,6 +22,12 @@ export const TASKS: Task[] = [
   { id: "pump-midday", title: "Run the water pump at midday", description: "Fill the tank between 10 AM and 3 PM instead of the evening.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0, kgSaved: 0, assumption: "Eases the evening peak and suits solar hours. No unit saving is claimed.", window: { fromHour: 10, toHour: 15 } },
   { id: "solar-selfuse", title: "Use your own solar power", description: "Run the washing machine or other heavy loads between 10 AM and 3 PM.", category: "energy", cadence: "daily", points: 15, kwhSaved: 0, kgSaved: 0, assumption: "Uses your own generation directly. No saving is claimed beyond what your meter shows.", window: { fromHour: 10, toHour: 15 } },
 ];
+
+/** CO₂ one completion cuts, in kg. */
+const kgOf = (t: Pick<Task, "kwhSaved" | "kgSaved">) => t.kwhSaved * EMISSION_FACTORS.electricityKgPerKwh + t.kgSaved;
+
+/** Every task earns 10 points per kg of CO₂ it cuts (see carbon-points.ts). Tasks that only move load in time earn 0. */
+export const TASKS: Task[] = CATALOGUE.map((t) => ({ ...t, points: carbonPoints(kgOf(t)) }));
 
 export const getTask = (id: string) => TASKS.find((t) => t.id === id);
 
@@ -61,10 +69,10 @@ export function personaliseTask(task: Task, equipment: Equipment | undefined): T
   const bike = equipment?.petrolTwoWheeler ?? false;
   if (car && !bike) return task;
   if (bike && !car) {
-    return { ...task, title: "Leave the bike or scooter at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead.", kgSaved: 0.2, assumption: "A 10 km trip by public transport instead of by a petrol two-wheeler (0.05 kg against 0.03 kg per km)." };
+    return { ...task, title: "Leave the bike or scooter at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead.", kgSaved: 0.2, points: carbonPoints(0.2), assumption: "A 10 km trip by public transport instead of by a petrol two-wheeler (0.05 kg against 0.03 kg per km)." };
   }
   if (car && bike) return { ...task, title: "Leave your car or two-wheeler at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead. The saving is counted for the car, your bigger vehicle." };
-  return { ...task, title: "Leave your vehicle at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead.", kgSaved: 0.2, assumption: "A 10 km trip by public transport instead of by a petrol two-wheeler, counted at the smaller figure because we do not know your vehicle." };
+  return { ...task, title: "Leave your vehicle at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead.", kgSaved: 0.2, points: carbonPoints(0.2), assumption: "A 10 km trip by public transport instead of by a petrol two-wheeler, counted at the smaller figure because we do not know your vehicle." };
 }
 
 /** The task as this home sees it, or undefined. Use this wherever a title or a saving is shown or awarded. */

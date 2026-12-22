@@ -31,10 +31,11 @@ describe("green points", () => {
   const card = (points: number): RewardCard => ({ id: "x", userId: "u", sourceKey: "k", reason: "r", createdAt: "", scratchedAt: "t", rewardKind: "points", rewardPoints: points });
   it("come from checked cuts first, with scratch cards on top", () => {
     const g = greenPoints([card(20)], [{ taskId: BILL_SAVINGS_TASK_ID, impactKg: 14.6 }, { taskId: "bldc-fan", impactKg: 0 }, { taskId: "ac-setpoint", impactKg: 0.7 }]);
-    expect(g.fromBills).toBe(15);
-    expect(g.fromPhotos).toBe(300);
+    // 10 points per kg: 14.6 kg from the bill, a BLDC fan's first year (178 kWh, 126.4 kg), the habit is not counted.
+    expect(g.fromBills).toBe(146);
+    expect(g.fromPhotos).toBe(1264);
     expect(g.fromCards).toBe(20);
-    expect(g.total).toBe(335);
+    expect(g.total).toBe(1430);
   });
   it("offer only the certificate today and mark the rest as a pilot", () => {
     expect(REWARD_STORE.filter((i) => i.status === "available").map((i) => i.id)).toEqual(["certificate"]);

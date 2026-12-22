@@ -1,6 +1,7 @@
 import type { Snapshot } from "@/types";
 import { shiftPeriod } from "@/lib/dates";
 import { EMISSION_FACTORS } from "./emission-factors";
+import { carbonPoints } from "./carbon-points";
 
 /** Task id stored on bonus completions. They are not in the task catalogue, because they come from bills, not from ticking a task. */
 export const BILL_SAVINGS_TASK_ID = "bill-savings";
@@ -21,7 +22,6 @@ export interface BillSavingsBonus {
 
 export const billSavingsKey = (period: string) => `${BILL_SAVINGS_TASK_ID}:${period}`;
 
-const pointsFor = (pct: number) => (pct >= 20 ? 70 : pct >= 10 ? 50 : 30);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
@@ -44,7 +44,8 @@ export function evaluateBillSavings(previous: Snapshot | undefined, current: Sna
 
   return {
     period: current.period,
-    points: pointsFor(reductionPct),
+    // 10 points per kg of CO₂ the lower bill cut, like every other point in the app.
+    points: carbonPoints(kwhSaved * EMISSION_FACTORS.electricityKgPerKwh),
     kwhSaved: round1(kwhSaved),
     impactKg: round1(kwhSaved * EMISSION_FACTORS.electricityKgPerKwh),
     reductionPct: round1(reductionPct),

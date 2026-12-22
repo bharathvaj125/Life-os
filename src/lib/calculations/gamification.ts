@@ -3,7 +3,8 @@ import { addDays, isoWeekKey } from "@/lib/dates";
 import { EMISSION_FACTORS } from "./emission-factors";
 
 /** A daily target to aim for. It is a goal, not a limit: a very active household can earn more and is never stopped. */
-export const DAILY_GOAL_POINTS = 80;
+/** 20 points = 2 kg of CO₂ a day, about what an AC at 24 °C, the standby switch and a bus trip cut together. */
+export const DAILY_GOAL_POINTS = 20;
 
 export function dedupeKeyFor(task: Task, date: string): string {
   if (task.cadence === "daily") return `${task.id}:${date}`;
@@ -51,10 +52,11 @@ export function computeStreak(dates: string[], today: string): { current: number
 
 const LEVELS = [
   { name: "Seedling", from: 0 },
-  { name: "Sprout", from: 50 },
-  { name: "Sapling", from: 150 },
-  { name: "Grove", from: 400 },
-  { name: "Forest", from: 900 },
+  // Points are 10 per kg of CO₂, so these are 10 kg, 50 kg, 200 kg and 1 tonne cut.
+  { name: "Sprout", from: 100 },
+  { name: "Sapling", from: 500 },
+  { name: "Grove", from: 2000 },
+  { name: "Forest", from: 10000 },
 ];
 
 export function levelFor(points: number) {

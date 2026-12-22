@@ -45,7 +45,7 @@ describe("tips lead to points", () => {
   const nudges = generateNudges({ householdSize: 3, snapshots: [snap(200, "2026-10"), snap(240, "2026-11")], now: new Date("2026-11-14T07:00:00Z"), equipment: { ...EMPTY_EQUIPMENT, geyser: true, lpg: true }, roofAccess: "own" });
   it("shows the task and points for a tip that has one", () => {
     const geyser = nudges.find((n) => n.id === "geyser-timer");
-    expect(geyser?.reward).toEqual({ taskId: "geyser-short", title: expect.any(String), points: 10 });
+    expect(geyser?.reward).toEqual({ taskId: "geyser-short", title: expect.any(String), points: 4 }); // 0.5 kWh, 0.36 kg
   });
   it("marks a tip with no task as advice only", () => {
     expect(nudges.find((n) => n.id === "usage-up")?.reward).toBeUndefined();

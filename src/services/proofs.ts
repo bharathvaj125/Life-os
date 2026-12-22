@@ -4,7 +4,9 @@ import type { TaskProof, User } from "@/types";
 import { ApiError } from "@/lib/api";
 import { getTask, taskApplies } from "@/features/gamification/tasks";
 import { getRepository } from "@/lib/store";
+import { isBlocked, recordFailure } from "@/lib/auth/rate-limit";
 import { completeTask } from "./actions";
+import { checkTaskPhoto, clearlyWrong } from "./ai";
 
 /** Sends a photo for a task that needs one. It waits for an administrator; nothing is awarded yet. */
 export async function submitTaskProof(user: User, taskId: string, image: string, now: Date = new Date()): Promise<{ id: string; status: "pending" }> {
@@ -15,7 +17,13 @@ export async function submitTaskProof(user: User, taskId: string, image: string,
   const repo = getRepository();
   const done = (await repo.listCompletions(user.id)).some((c) => c.taskId === taskId);
   if (done) throw new ApiError(409, "You have already completed this task.");
-  const proof: TaskProof = { id: randomUUID(), userId: user.id, taskId, status: "pending", image, createdAt: now.toISOString() };
+  // Each photo check is a paid AI call, so a home can send at most 10 photos in 15 minutes.
+  if (isBlocked(`ai-photo:${user.id}`, 10)) throw new ApiError(429, "You sent many photos just now. Please wait 15 minutes and try again.");
+  recordFailure(`ai-photo:${user.id}`);
+  // Claude looks first. A photo it is sure is wrong comes straight back with the reason; the rest wait for a person.
+  const aiCheck = (await checkTaskPhoto(taskId, task.title, image)) ?? undefined;
+  if (aiCheck && clearlyWrong(aiCheck)) throw new ApiError(422, `${aiCheck.verdict === "does_not_match" ? aiCheck.reason : "This looks like a photo of a screen or a picture from the internet. Please take a photo of the real thing in your home."} (Checked by AI: ${aiCheck.seen}) You can send another photo.`);
+  const proof: TaskProof = { id: randomUUID(), userId: user.id, taskId, status: "pending", image, createdAt: now.toISOString(), aiCheck };
   const saved = await repo.addTaskProof(proof);
   if (!saved.ok) throw new ApiError(409, "You have already sent a photo for this task. It is waiting for review or was approved.");
   return { id: proof.id, status: "pending" };
@@ -29,6 +37,7 @@ export interface PendingProof {
   pincode: string;
   image: string;
   createdAt: string;
+  aiCheck?: TaskProof["aiCheck"];
 }
 
 /** The review queue for administrators. Names are shown so a reviewer can tell who sent what, nothing more. */
@@ -39,7 +48,7 @@ export async function listPendingProofs(): Promise<PendingProof[]> {
   return pending.flatMap((p) => {
     const user = byId.get(p.userId);
     const task = getTask(p.taskId);
-    return user && task && p.image ? [{ id: p.id, taskTitle: task.title, points: task.points, displayName: user.displayName, pincode: user.pincode, image: p.image, createdAt: p.createdAt }] : [];
+    return user && task && p.image ? [{ id: p.id, taskTitle: task.title, points: task.points, displayName: user.displayName, pincode: user.pincode, image: p.image, createdAt: p.createdAt, aiCheck: p.aiCheck }] : [];
   });
 }
 

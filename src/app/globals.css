@@ -2745,3 +2745,37 @@ html[data-intro] .splash { display: grid; }
   letter-spacing: 0.06em;
   font-size: 15px;
 }
+
+/* AI photo check note in the review queue */
+.ai-note {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  font-size: 13px;
+}
+.ai-note strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.ai-note.ai-matches {
+  border-color: rgba(27, 130, 80, 0.45);
+}
+.ai-note.ai-does_not_match {
+  border-color: rgba(200, 90, 30, 0.6);
+}
+
+/* AI coach */
+.ai-tips {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+.ai-tips li {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+}

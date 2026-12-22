@@ -5,6 +5,8 @@ import { ApiError } from "@/lib/api";
 import { checkOdometerReading, distanceFromReadings, VEHICLE_LABEL, type VehicleDistance } from "@/lib/calculations/odometer";
 import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
+import { isBlocked, recordFailure } from "@/lib/auth/rate-limit";
+import { checkOdometerPhoto, clearlyWrong } from "./ai";
 
 /** Whether the home has this kind of vehicle. Older accounts with no equipment list may send either. */
 export function hasVehicle(user: User, vehicle: VehicleKind): boolean {
@@ -22,7 +24,13 @@ export async function submitOdometer(user: User, input: { vehicle: VehicleKind; 
   const imageSha256 = createHash("sha256").update(input.image).digest("hex");
   const check = checkOdometerReading({ vehicle: input.vehicle, reading: input.reading, readOn, imageSha256, fingerprint: input.fingerprint }, mine, everyone);
   if (!check.ok) throw new ApiError(422, check.reason);
-  const reading: OdometerReading = { id: randomUUID(), userId: user.id, vehicle: input.vehicle, reading: input.reading, readOn, status: "pending", image: input.image, imageSha256, fingerprint: input.fingerprint, createdAt: now.toISOString() };
+  // Each photo check is a paid AI call, so a home can send at most 10 photos in 15 minutes.
+  if (isBlocked(`ai-photo:${user.id}`, 10)) throw new ApiError(429, "You sent many photos just now. Please wait 15 minutes and try again.");
+  recordFailure(`ai-photo:${user.id}`);
+  // Claude reads the odometer. If it is sure the number differs from the one typed, the household can fix it now.
+  const aiCheck = (await checkOdometerPhoto(input.vehicle, input.reading, input.image)) ?? undefined;
+  if (aiCheck && clearlyWrong(aiCheck)) throw new ApiError(422, `${aiCheck.verdict === "does_not_match" ? aiCheck.reason : "This looks like a photo of a screen or a picture from the internet. Please take a photo of the real thing in your home."} (Checked by AI.)`);
+  const reading: OdometerReading = { id: randomUUID(), userId: user.id, vehicle: input.vehicle, reading: input.reading, readOn, status: "pending", image: input.image, imageSha256, fingerprint: input.fingerprint, createdAt: now.toISOString(), aiCheck };
   await repo.addOdometerReading(reading);
   return { id: reading.id, status: "pending" };
 }
@@ -54,6 +62,7 @@ export interface PendingOdometer {
   pincode: string;
   image: string;
   createdAt: string;
+  aiCheck?: OdometerReading["aiCheck"];
 }
 
 /** The review queue. The reviewer sees the typed number next to the photo, and the last approved reading. */
@@ -65,7 +74,7 @@ export async function listPendingOdometer(): Promise<PendingOdometer[]> {
     const user = byId.get(r.userId);
     if (!user || !r.image) return [];
     const prev = approved.filter((a) => a.userId === r.userId && a.vehicle === r.vehicle).sort((a, b) => a.readOn.localeCompare(b.readOn)).at(-1);
-    return [{ id: r.id, vehicle: r.vehicle, reading: r.reading, previous: prev?.reading ?? null, displayName: user.displayName, pincode: user.pincode, image: r.image, createdAt: r.createdAt }];
+    return [{ id: r.id, vehicle: r.vehicle, reading: r.reading, previous: prev?.reading ?? null, displayName: user.displayName, pincode: user.pincode, image: r.image, createdAt: r.createdAt, aiCheck: r.aiCheck }];
   });
 }
 

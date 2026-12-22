@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TNPDCL_QUICKPAY_URL } from "@/lib/bills/tnpdcl";
+import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
   openTnpdcl(): void;
+  /** App 0.2.0 and newer: open one of TNPDCL's pages (Quick Pay, e-Invoice, bill status, receipts, account). */
+  openTnpdclPage?(key: TnpdclServiceKey): void;
   /** JSON {"base64": "...", "sourceUrl": "...", "fileName": "..."} of the bill the app just downloaded, or "" when none. */
   takeBill(): string;
 }
@@ -146,6 +148,8 @@ export function OfficialBill() {
         </>
       )}
 
+      <TnpdclServices inApp={inApp} />
+
       {error ? <p className="form-error" role="alert">{error}</p> : null}
 
       {result ? (
@@ -183,6 +187,44 @@ export function OfficialBill() {
 
       <p className="muted" style={{ fontSize: "12.5px", marginBottom: 0 }}>
         <strong>Honest limit:</strong> TNPDCL Quickpay asks only for the connection number and a CAPTCHA, not an OTP, so a genuine bill does not prove you own the connection. Each connection&apos;s bill can be linked to one account only. We keep the numbers and a fingerprint of the file, never the PDF, your name or your address.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * TNPDCL's own pages for paying, the bill PDF, bill status and receipts. In the Android app they open inside the app
+ * (receipts and bills can be saved to the phone); in a browser they open in a new tab.
+ */
+function TnpdclServices({ inApp }: { inApp: boolean }) {
+  const canOpen = useSyncExternalStore(noop, () => typeof window.LifeOsAndroid?.openTnpdclPage === "function", () => false);
+  return (
+    <div className="tnpdcl-services">
+      <strong className="tnpdcl-services-title">TNPDCL services</strong>
+      {inApp && !canOpen ? (
+        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to pay, download bill PDFs and receipts inside the app.</p>
+      ) : null}
+      <ul>
+        {TNPDCL_SERVICES.map((s) => (
+          <li key={s.key}>
+            {inApp && canOpen ? (
+              <button type="button" className="tnpdcl-service" onClick={() => window.LifeOsAndroid?.openTnpdclPage?.(s.key)}>
+                <b>{s.title}</b>
+                <span>{s.what}</span>
+              </button>
+            ) : (
+              <a className="tnpdcl-service" href={s.url} target="_blank" rel="noopener noreferrer">
+                <b>
+                  {s.title} <ExternalLink size={12} aria-hidden="true" />
+                </b>
+                <span>{s.what}</span>
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
+        These are TNPDCL&apos;s official pages. LiFE-OS never sees your payment details.
       </p>
     </div>
   );

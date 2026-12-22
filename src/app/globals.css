@@ -2613,3 +2613,94 @@ html[data-intro] .splash { display: grid; }
 .chart-placeholder { border-radius: 12px; background: linear-gradient(90deg, var(--sand-50) 0%, var(--sand-100, #f1ede4) 50%, var(--sand-50) 100%); background-size: 200% 100%; animation: chart-shimmer 1.4s ease-in-out infinite; }
 @keyframes chart-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .chart-placeholder { animation: none; } }
+
+/* Android app download */
+.app-download {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--card-bg);
+}
+.app-download p {
+  margin: 4px 0 10px;
+  font-size: 13.5px;
+}
+.app-download-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(27, 82, 55, 0.1);
+  color: #1b5237;
+}
+.app-download-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  text-decoration: none;
+}
+.app-download-help {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.app-download-help summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.app-download-help ol {
+  margin: 8px 0 4px;
+  padding-left: 18px;
+}
+.app-download-inline {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* TNPDCL services list */
+.tnpdcl-services {
+  margin-top: 16px;
+}
+.tnpdcl-services ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tnpdcl-service {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tnpdcl-service:hover {
+  border-color: #1b5237;
+}
+.tnpdcl-service b {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 14px;
+}
+.tnpdcl-service span {
+  font-size: 12.5px;
+  opacity: 0.75;
+}

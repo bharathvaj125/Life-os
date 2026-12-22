@@ -75,10 +75,16 @@ class MainActivity : Activity() {
     /** Called from the LiFE-OS page. JavaScript calls arrive on a background thread. */
     inner class Bridge {
         @JavascriptInterface
-        fun openTnpdcl() {
+        fun openTnpdcl() = openTnpdclPage(Config.DEFAULT_PAGE.key)
+
+        /** Opens one of TNPDCL's pages by key: quickpay, einvoice, billstatus, ereceipt or payonline. */
+        @JavascriptInterface
+        fun openTnpdclPage(key: String) {
+            val page = Config.TNPDCL_PAGES[key] ?: return
             runOnUiThread {
                 if (Config.isAppUrl(Uri.parse(web.url ?: ""))) {
-                    startActivityForResult(Intent(this@MainActivity, PortalActivity::class.java), REQ_PORTAL)
+                    val intent = Intent(this@MainActivity, PortalActivity::class.java).putExtra(PortalActivity.EXTRA_PAGE, page.key)
+                    startActivityForResult(intent, REQ_PORTAL)
                 }
             }
         }

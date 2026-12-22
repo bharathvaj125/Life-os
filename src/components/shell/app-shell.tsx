@@ -1,3 +1,4 @@
+import { AppDownload } from "@/components/shell/app-download";
 import type { ReactNode } from "react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { GuidedTour } from "@/components/guide/guided-tour";
@@ -46,6 +47,9 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
           <strong>LiFE-OS</strong> · Mission LiFE · AVISHKAAR Season 4 · Tamil Nadu
           <div style={{ marginTop: "4px", fontSize: "12px" }}>
             Grid factor: CEA national average, FY 2024-25. Solar: planning estimates using PM Surya Ghar subsidy slabs. Estimates, not audited figures.
+          </div>
+          <div style={{ marginTop: "6px", fontSize: "12.5px" }}>
+            <AppDownload variant="inline" />
           </div>
         </div>
         {viewer.role === "admin" ? (

@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { DemoAccounts } from "@/components/welcome/demo-accounts";
 import { SolarScene } from "@/components/brand/solar-scene";
 import { SignInForm } from "@/components/welcome/sign-in-form";
+import { AppDownload } from "@/components/shell/app-download";
 import { getViewer, homeFor } from "@/lib/auth/viewer";
 import { adminEnabled } from "@/lib/auth/session";
 
@@ -79,6 +80,8 @@ export default async function WelcomePage() {
               Solar installer? <Link className="text-link" href="/register?as=installer">Register your business</Link>
             </span>
           </div>
+
+          <AppDownload />
 
           {adminEnabled() ? (
             <details style={{ marginTop: "20px" }}>

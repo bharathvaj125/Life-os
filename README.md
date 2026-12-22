@@ -242,6 +242,18 @@ Open <http://localhost:3000>. With no Supabase variables set, data lives in `.da
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (server-only) in `.env.local` or the host's environment settings.
 3. Restart. The footer now reads "Supabase storage". Sign in to `/admin` and press **Load demo households** if you want sample community data.
 
+### Sign in with Google (optional)
+
+1. In Google Cloud Console, open **APIs & Services → OAuth consent screen**, choose **External**, and fill in the app name and your email. The scopes are only `openid`, `email` and `profile`, which need no Google review. Press **Publish app** so anyone can sign in (in "Testing" only listed test users can).
+2. **Credentials → Create credentials → OAuth client ID → Web application.** Add the authorised redirect URI `https://life-os-catalyx.onrender.com/api/v1/auth/google/callback` (and `http://localhost:3000/api/v1/auth/google/callback` for local use).
+3. Put the client ID and secret in the host's environment as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then redeploy. The **Continue with Google** button appears on the welcome and sign-up screens.
+
+How it works: the server runs the OpenID Connect code flow with PKCE, checks the ID token's issuer, audience, expiry and nonce, and only accepts verified emails. A Google email that already has a LiFE-OS account signs in to it; a new one goes to sign-up with the email filled in and no password. Google does not allow its sign-in inside an app's WebView, so the Android app (0.3.0 and newer) opens it in the phone's browser, which hands a one-time, 3-minute ticket back to the app through `lifeos://google-signin`.
+
+### AI photo checks and the AI coach (optional)
+
+Set `ANTHROPIC_API_KEY`. Claude (`claude-opus-5-5`, with server-side fallback) then looks at each proof photo before an administrator does: a photo it is sure is wrong (or a photo of a screen) is sent back at once with the reason; every other photo still waits for a person, with Claude's notes shown beside it. For odometers it reads the km and compares it with the number typed. Claude never awards points. The Footprint page gets an **AI energy coach** card that writes 3 to 5 tips from the home's own bills and the calculator's ranked cuts (no name, address or PIN is sent). Run the migration `supabase/migrations/20261222200000_ai_photo_checks.sql` to keep Claude's notes; without it photos are saved without them.
+
 ### Deploy to Render
 
 Create a Web Service from the repository (Node, build `npm ci && npm run build`, start `npm run start`) and set `SESSION_SECRET`, `ADMIN_ACCESS_CODE`, `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Render runs one long-lived process, which suits the app. The free plan sleeps when idle and takes about a minute to wake.

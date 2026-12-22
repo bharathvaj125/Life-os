@@ -10,13 +10,24 @@ import { SignInForm } from "@/components/welcome/sign-in-form";
 import { AppDownload } from "@/components/shell/app-download";
 import { getViewer, homeFor } from "@/lib/auth/viewer";
 import { adminEnabled } from "@/lib/auth/session";
+import { googleEnabled } from "@/lib/auth/google";
+import { GoogleButton } from "@/components/welcome/google-button";
 
 export const metadata: Metadata = { title: "Welcome" };
 
 /** The front door. Signed-in people go straight to their own home screen; everyone else sees this. */
-export default async function WelcomePage() {
+const GOOGLE_PROBLEM: Record<string, string> = {
+  cancelled: "Google sign-in was cancelled.",
+  expired: "That Google sign-in took too long or was finished in another browser. Please try again.",
+  unverified: "This Google account's email is not verified, so it cannot be used to sign in.",
+  invalid: "Google sign-in did not work. Please try again, or sign in with email.",
+  off: "Google sign-in is not switched on for this site yet. Please sign in with email.",
+};
+
+export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const viewer = await getViewer();
   if (viewer) redirect(homeFor(viewer.role));
+  const googleProblem = GOOGLE_PROBLEM[(await searchParams).google ?? ""];
 
   return (
     <div className="auth-split">
@@ -64,9 +75,20 @@ export default async function WelcomePage() {
           <p className="eyebrow">Sign in</p>
           <h1>Welcome back</h1>
           <p className="intro" style={{ fontSize: "16px", marginBottom: "22px" }}>
-            Sign in with your email, or look around first with a demo account.
+            {googleEnabled() ? "Sign in with Google or your email" : "Sign in with your email"}, or look around first with a demo account.
           </p>
 
+          {googleProblem ? (
+            <p className="form-error" role="alert" style={{ marginBottom: "14px" }}>
+              {googleProblem}
+            </p>
+          ) : null}
+          {googleEnabled() ? (
+            <>
+              <GoogleButton />
+              <div className="divider-label">or sign in with email</div>
+            </>
+          ) : null}
           <SignInForm />
 
           <div className="divider-label">or try a demo account</div>

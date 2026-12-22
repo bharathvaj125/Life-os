@@ -48,6 +48,17 @@ const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.pe
 const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 
 const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
+
+/**
+ * Inserts a photo row with Claude's notes. If the database does not have the ai_check column yet (migration
+ * 20261222200000 not run), the row is saved without the notes instead of failing the upload.
+ */
+async function insertWithAiCheck(table: "task_proofs" | "odometer_readings", row: Row, aiCheck: unknown) {
+  if (!aiCheck) return db().from(table).insert(row);
+  const first = await db().from(table).insert({ ...row, ai_check: aiCheck });
+  const missingColumn = first.error && (first.error.code === "PGRST204" || first.error.code === "42703");
+  return missingColumn ? db().from(table).insert(row) : first;
+}
 const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined, prizeId: (r.prize_id as string | null) ?? undefined, voucherCode: (r.voucher_code as string | null) ?? undefined, voucherExpiresAt: (r.voucher_expires_at as string | null) ?? undefined, redeemedAt: (r.redeemed_at as string | null) ?? undefined, redeemedBy: (r.redeemed_by as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
@@ -145,7 +156,7 @@ export function supabaseStore(): Repository {
     },
 
     async addTaskProof(proof) {
-      const { error } = await db().from("task_proofs").insert({ id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt, ...(proof.aiCheck ? { ai_check: proof.aiCheck } : {}) });
+      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck);
       if (!error) return { ok: true as const };
       if (error.code === "23505") return { ok: false as const, reason: "exists" as const };
       throw error;
@@ -165,12 +176,12 @@ export function supabaseStore(): Repository {
     },
 
     async addOdometerReading(r) {
-      const { error } = await db().from("odometer_readings").insert({ id: r.id, user_id: r.userId, vehicle: r.vehicle, reading: r.reading, read_on: r.readOn, status: r.status, image: r.image, image_sha256: r.imageSha256, fingerprint: r.fingerprint, created_at: r.createdAt, ...(r.aiCheck ? { ai_check: r.aiCheck } : {}) });
+      const { error } = await insertWithAiCheck("odometer_readings", { id: r.id, user_id: r.userId, vehicle: r.vehicle, reading: r.reading, read_on: r.readOn, status: r.status, image: r.image, image_sha256: r.imageSha256, fingerprint: r.fingerprint, created_at: r.createdAt }, r.aiCheck);
       if (error) throw error;
     },
     async listOdometerReadings(filter) {
       // Photos are only needed for the review queue; everything else reads the small columns.
-      const columns = filter?.status === "pending" ? "*" : "id, user_id, vehicle, reading, read_on, status, image_sha256, fingerprint, created_at, reviewed_at, ai_check";
+      const columns = filter?.status === "pending" ? "*" : "id, user_id, vehicle, reading, read_on, status, image_sha256, fingerprint, created_at, reviewed_at";
       let query = db().from("odometer_readings").select(columns);
       if (filter?.userId) query = query.eq("user_id", filter.userId);
       if (filter?.status) query = query.eq("status", filter.status);

@@ -13,6 +13,8 @@ interface AndroidBridge {
   openTnpdclPage?(key: TnpdclServiceKey): void;
   /** JSON {"base64": "...", "sourceUrl": "...", "fileName": "..."} of the bill the app just downloaded, or "" when none. */
   takeBill(): string;
+  /** App 0.3.0 and newer: Google sign-in in the phone's browser (Google does not allow it inside an app's web view). */
+  signInWithGoogle?(): void;
 }
 declare global {
   interface Window {

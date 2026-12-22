@@ -5,7 +5,7 @@ import { Download, Smartphone } from "lucide-react";
 
 /** The signed Android app, served from public/downloads. Rebuild it with android/README.md and copy it there. */
 export const APP_APK_URL = "/downloads/lifeos.apk";
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.3.0";
 export const APP_SIZE = "0.6 MB";
 
 const noop = () => () => {};

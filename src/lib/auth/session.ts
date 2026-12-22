@@ -29,6 +29,21 @@ function unsign(signed: string | undefined): string | null {
   return expected.length === given.length && timingSafeEqual(expected, given) ? value : null;
 }
 
+/** A small signed JSON value for short-lived cookies and links. Anyone can read it; nobody can change it. */
+export const seal = (data: object) => sign(Buffer.from(JSON.stringify(data)).toString("base64url"));
+
+/** Reads a sealed value back, or null if it was changed, is not ours, or has passed its `exp` (ms since 1970). */
+export function unseal<T extends { exp: number }>(sealed: string | undefined | null): T | null {
+  const raw = unsign(sealed ?? undefined);
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as T;
+    return typeof data?.exp === "number" && data.exp > Date.now() ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 const cookieOptions = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
 
 export async function startUserSession(userId: string) {

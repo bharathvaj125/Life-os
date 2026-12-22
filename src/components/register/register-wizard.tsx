@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError } from "@/components/ui/field";
 import { EMPTY_EQUIPMENT, HOME_TYPES, OWNERSHIP_OPTIONS, ROOF_OPTIONS, describeEquipment } from "@/features/equipment/catalog";
 import { VENDOR_SERVICES } from "@/features/vendors/catalog";
+import { GoogleButton, GoogleMark } from "@/components/welcome/google-button";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
 import type { Equipment, HomeType, Ownership, RoofAccess, VendorService } from "@/types";
@@ -48,10 +49,10 @@ const START: Form = {
  * Sign-up for households and installers. Households say what they own before they ever see the app, so
  * every tip, task and tool can be limited to what applies to them. Nothing is saved until the last step.
  */
-export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
+export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?: Kind; google?: { email: string; name: string }; googleOn?: boolean }) {
   const [kind, setKind] = useState<Kind | null>(initialKind ?? null);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<Form>(START);
+  const [form, setForm] = useState<Form>(google ? { ...START, displayName: google.name.length >= 2 ? google.name : "" } : START);
   const { pending, error, run, router } = useAction();
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
@@ -64,7 +65,7 @@ export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
   }
 
   async function create() {
-    const account = { email: form.email, password: form.password };
+    const account = google ? { viaGoogle: true } : { email: form.email, password: form.password };
     const call =
       kind === "installer"
         ? () =>
@@ -112,6 +113,16 @@ export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
             <span>List your business for citizens to find and see how much rooftop demand there is in your area.</span>
           </button>
         </div>
+        {google ? (
+          <p className="google-note">
+            <GoogleMark /> Signed in with Google as <strong>{google.email}</strong>. Pick one to finish your account.
+          </p>
+        ) : googleOn ? (
+          <>
+            <div className="divider-label">or</div>
+            <GoogleButton label="Sign up with Google" />
+          </>
+        ) : null}
         <p className="muted" style={{ marginTop: "22px" }}>TEDA administrators sign in from the welcome screen with their access code.</p>
       </div>
     );
@@ -134,10 +145,16 @@ export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
       {step === 0 ? (
         <form className="form" onSubmit={next} style={{ maxWidth: "none" }}>
           {kind === "citizen" ? <Field label="Your name" name="displayName" value={form.displayName} onChange={(e) => set({ displayName: e.target.value })} required minLength={2} maxLength={40} autoComplete="name" placeholder="e.g. Aarav Patel" hint="Only shown on community leaderboards if you opt in." /> : null}
-          <div className="form-grid">
-            <Field label="Email" name="email" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required maxLength={120} autoComplete="email" />
-            <Field label="Password" name="password" type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} required minLength={8} maxLength={128} autoComplete="new-password" hint="At least 8 characters." />
-          </div>
+          {google ? (
+            <p className="google-note">
+              <GoogleMark /> You will sign in with Google as <strong>{google.email}</strong>. No password needed.
+            </p>
+          ) : (
+            <div className="form-grid">
+              <Field label="Email" name="email" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} required maxLength={120} autoComplete="email" />
+              <Field label="Password" name="password" type="password" value={form.password} onChange={(e) => set({ password: e.target.value })} required minLength={8} maxLength={128} autoComplete="new-password" hint="At least 8 characters." />
+            </div>
+          )}
           <Actions step={step} back={back} />
         </form>
       ) : null}
@@ -210,7 +227,7 @@ export function RegisterWizard({ initialKind }: { initialKind?: Kind }) {
       {last ? (
         <div>
           <ul className="summary-list">
-            <li><span>Email</span><strong>{form.email}</strong></li>
+            <li><span>Email</span><strong>{google ? `${google.email} (Google)` : form.email}</strong></li>
             {kind === "citizen" ? (
               <>
                 <li><span>Name</span><strong>{form.displayName}</strong></li>

@@ -23,7 +23,7 @@ export async function handle(fn: () => Promise<unknown>, status = 200): Promise<
 }
 
 /** JSON-only bodies: a cross-site HTML form cannot send application/json, which blocks CSRF on top of SameSite cookies. */
-export async function parseBody<T>(request: Request, schema: ZodType<T>): Promise<T> {
+export async function parseBody<T>(request: Request, schema: ZodType<T>, prepare?: (raw: unknown) => unknown | Promise<unknown>): Promise<T> {
   if (!request.headers.get("content-type")?.includes("application/json")) throw new ApiError(415, "Send JSON with a content-type of application/json.");
   let raw: unknown;
   try {
@@ -31,7 +31,7 @@ export async function parseBody<T>(request: Request, schema: ZodType<T>): Promis
   } catch {
     throw new ApiError(400, "The request body is not valid JSON.");
   }
-  return schema.parse(raw);
+  return schema.parse(prepare ? await prepare(raw) : raw);
 }
 
 export async function requireApiUser(): Promise<User> {

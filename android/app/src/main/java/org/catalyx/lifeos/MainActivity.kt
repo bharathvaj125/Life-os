@@ -62,7 +62,27 @@ class MainActivity : Activity() {
             }
         }
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(Config.APP_URL)
+        val signIn = googleFinishUrl(intent)
+        when {
+            signIn != null -> web.loadUrl(signIn)
+            savedInstanceState != null -> web.restoreState(savedInstanceState)
+            else -> web.loadUrl(Config.APP_URL)
+        }
+    }
+
+    /** The phone's browser hands a finished Google sign-in back with lifeos://google-signin?t=<one-time ticket>. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        googleFinishUrl(intent)?.let { web.loadUrl(it) }
+    }
+
+    private fun googleFinishUrl(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (data.scheme != "lifeos" || data.host != "google-signin") return null
+        val ticket = data.getQueryParameter("t") ?: return null
+        if (!TICKET.matches(ticket)) return null
+        return Config.APP_URL.trimEnd('/') + "/api/v1/auth/google/finish?t=" + Uri.encode(ticket)
     }
 
     private fun openOutside(uri: Uri) {
@@ -91,6 +111,17 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun takeBill(): String = BillHandoff.takeJson()
+
+        /**
+         * Google does not allow its sign-in inside an app's WebView, so it runs in the phone's browser. When it
+         * finishes, the browser opens lifeos://google-signin and the app signs in with that ticket.
+         */
+        @JavascriptInterface
+        fun signInWithGoogle() {
+            runOnUiThread {
+                if (Config.isAppUrl(Uri.parse(web.url ?: ""))) openOutside(Uri.parse(Config.APP_URL.trimEnd('/') + "/api/v1/auth/google?from=app"))
+            }
+        }
     }
 
     @Deprecated("Plain Activity result, kept to avoid extra libraries")
@@ -126,5 +157,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_FILE = 1
         private const val REQ_PORTAL = 2
+        private val TICKET = Regex("^[A-Za-z0-9._~-]{20,4000}$")
     }
 }

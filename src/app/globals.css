@@ -2779,3 +2779,27 @@ html[data-intro] .splash { display: grid; }
   gap: 3px;
   justify-items: start;
 }
+
+/* Sign in with Google */
+.google-button {
+  width: 100%;
+  justify-content: center;
+  gap: 10px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #c8ccc9;
+  text-decoration: none;
+}
+.google-button:hover {
+  background: #f5f6f5;
+}
+.google-note {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  font-size: 14px;
+}

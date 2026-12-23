@@ -55,6 +55,8 @@ export interface GoogleIdentity {
   sub: string;
   email: string;
   name: string;
+  /** Hosted domain: set by Google only for accounts an organisation manages (for example a campus Google Workspace). */
+  hd?: string;
 }
 
 export type ClaimsCheck = { ok: true; identity: GoogleIdentity } | { ok: false; reason: "unverified" | "invalid" };
@@ -73,7 +75,8 @@ export function checkGoogleClaims(claims: Record<string, unknown>, expect: { cli
   if (claims.email_verified !== true && claims.email_verified !== "true") return { ok: false, reason: "unverified" };
   const given = typeof claims.name === "string" ? claims.name.trim() : "";
   const name = (given || email.split("@")[0]).slice(0, 40);
-  return { ok: true, identity: { sub: claims.sub, email, name } };
+  const hd = typeof claims.hd === "string" && claims.hd ? claims.hd.toLowerCase() : undefined;
+  return { ok: true, identity: { sub: claims.sub, email, name, ...(hd ? { hd } : {}) } };
 }
 
 function decodeJwtPayload(jwt: string): Record<string, unknown> | null {

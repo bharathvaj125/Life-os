@@ -16,17 +16,17 @@ export function ProofUpload({ taskId, points, status, done }: { taskId: string; 
   const { pending, error, run, router } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<null | "pending" | "approved">(null);
 
-  if (done || status === "approved") {
+  if (done || status === "approved" || sent === "approved") {
     return (
       <span className="done-badge" style={{ marginTop: "12px", display: "inline-flex" }}>
         <Check size={16} aria-hidden="true" />
-        <span>Photo approved</span>
+        <span>{sent === "approved" ? `Photo checked and approved: +${points} pts` : "Photo approved"}</span>
       </span>
     );
   }
-  if (sent || status === "pending") {
+  if (sent === "pending" || status === "pending") {
     return (
       <p className="chip warn" style={{ marginTop: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
         <Clock size={14} aria-hidden="true" /> Photo sent, waiting for an administrator
@@ -49,9 +49,9 @@ export function ProofUpload({ taskId, points, status, done }: { taskId: string; 
       return;
     }
     await run(
-      () => callApi(`/api/v1/tasks/${taskId}/proof`, "POST", { image }),
-      () => {
-        setSent(true);
+      () => callApi<{ status: "pending" | "approved" }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image }),
+      (d) => {
+        setSent(d.status === "approved" ? "approved" : "pending");
         router.refresh();
       },
     );

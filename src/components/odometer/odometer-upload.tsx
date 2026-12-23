@@ -23,7 +23,7 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
   const [reading, setReading] = useState("");
   const [photo, setPhoto] = useState<{ image: string; fingerprint: string } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<null | "pending" | "approved">(null);
 
   if (view.vehicles.length === 0) {
     return <p className="muted" style={{ margin: 0 }}>Your home profile has no petrol or electric vehicle. Add one under <strong>My home</strong> to log real kilometres.</p>;
@@ -48,9 +48,9 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
     if (!reading || !Number.isInteger(km) || km < 0) return setLocalError("Type the odometer reading in whole kilometres.");
     if (!photo) return setLocalError("Take a photo of the odometer first.");
     await run(
-      () => callApi("/api/v1/odometer", "POST", { vehicle, reading: km, ...photo }),
-      () => {
-        setSent(true);
+      () => callApi<{ status: "pending" | "approved" }>("/api/v1/odometer", "POST", { vehicle, reading: km, ...photo }),
+      (d) => {
+        setSent(d.status === "approved" ? "approved" : "pending");
         setPhoto(null);
         setReading("");
         router.refresh();
@@ -90,7 +90,7 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
 
       {sent ? (
         <p className="chip" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Clock size={14} aria-hidden="true" /> Sent. An administrator will check it; approved readings earn a scratch card.
+          <Clock size={14} aria-hidden="true" /> {sent === "approved" ? "Reading checked and approved. Your scratch card is waiting." : "Sent. An administrator will check it; approved readings earn a scratch card."}
         </p>
       ) : (
         <div className="odo-form">

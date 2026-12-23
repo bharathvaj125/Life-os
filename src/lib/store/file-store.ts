@@ -29,6 +29,10 @@ function load(): Promise<StoreData> {
       data.quoteMessages ??= [];
       data.odometerReadings ??= [];
       data.rewardCards ??= [];
+      data.colleges ??= [];
+      data.campusMembers ??= [];
+      data.campusEvents ??= [];
+      data.campusLogs ??= [];
       // Public directory entries added after a data file was first written are filled in, once each.
       const known = new Set(data.vendors.map((v) => v.id));
       for (const v of buildPublicDirectory(new Date().toISOString())) if (!known.has(v.id)) data.vendors.push(v);
@@ -246,6 +250,78 @@ export const fileStore: Repository = {
       c.redeemedAt = at;
       c.redeemedBy = vendorId;
       return c;
+    });
+  },
+
+  async addCollege(college) {
+    await mutate((d) => { d.colleges.push(college); });
+  },
+  async listColleges() {
+    return (await load()).colleges;
+  },
+  async updateCollege(id, patch) {
+    return mutate((d) => {
+      const c = d.colleges.find((x) => x.id === id);
+      if (!c) return null;
+      Object.assign(c, patch);
+      return c;
+    });
+  },
+
+  async upsertCampusMember(member) {
+    await mutate((d) => { d.campusMembers = [...d.campusMembers.filter((m) => m.userId !== member.userId), member]; });
+  },
+  async listCampusMembers(collegeId) {
+    const all = (await load()).campusMembers;
+    return collegeId ? all.filter((m) => m.collegeId === collegeId) : all;
+  },
+  async updateCampusMember(userId, patch) {
+    return mutate((d) => {
+      const m = d.campusMembers.find((x) => x.userId === userId);
+      if (!m) return null;
+      Object.assign(m, patch);
+      return m;
+    });
+  },
+  async removeCampusMember(userId) {
+    await mutate((d) => { d.campusMembers = d.campusMembers.filter((m) => m.userId !== userId); });
+  },
+
+  async addCampusEvent(event) {
+    await mutate((d) => { d.campusEvents.push(event); });
+  },
+  async listCampusEvents(collegeId) {
+    return (await load()).campusEvents.filter((e) => e.collegeId === collegeId);
+  },
+  async getCampusEvent(id) {
+    return (await load()).campusEvents.find((e) => e.id === id) ?? null;
+  },
+  async closeCampusEvent(id) {
+    await mutate((d) => { const e = d.campusEvents.find((x) => x.id === id); if (e) e.closed = true; });
+  },
+
+  async addCampusLog(log) {
+    return mutate((d) => {
+      const existing = d.campusLogs.find((x) => x.userId === log.userId && x.dedupeKey === log.dedupeKey);
+      if (existing) return { created: false, log: existing };
+      d.campusLogs.push(log);
+      return { created: true, log };
+    });
+  },
+  async listCampusLogs(filter) {
+    return (await load()).campusLogs
+      .filter((l) => (!filter.collegeId || l.collegeId === filter.collegeId) && (!filter.userId || l.userId === filter.userId) && (!filter.status || l.status === filter.status))
+      .map((l) => (filter.withImages ? l : { ...l, image: undefined }));
+  },
+  async getCampusLog(id) {
+    return (await load()).campusLogs.find((l) => l.id === id) ?? null;
+  },
+  async updateCampusLog(id, patch) {
+    return mutate((d) => {
+      const l = d.campusLogs.find((x) => x.id === id);
+      if (!l) return null;
+      Object.assign(l, patch);
+      return l;
     });
   },
 

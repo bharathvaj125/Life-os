@@ -1,11 +1,12 @@
 import "server-only";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import type { OdometerReading, User, VehicleKind } from "@/types";
 import { ApiError } from "@/lib/api";
 import { checkOdometerReading, distanceFromReadings, VEHICLE_LABEL, type VehicleDistance } from "@/lib/calculations/odometer";
 import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import { isBlocked, recordFailure } from "@/lib/auth/rate-limit";
+import { AUTO_APPROVE_MAX_KM, photoRoute, RANDOM_REVIEW_ODDS } from "@/lib/calculations/photo-policy";
 import { checkOdometerPhoto, clearlyWrong } from "./ai";
 
 /** Whether the home has this kind of vehicle. Older accounts with no equipment list may send either. */
@@ -15,8 +16,11 @@ export function hasVehicle(user: User, vehicle: VehicleKind): boolean {
   return vehicle === "car" ? eq.petrolCar || eq.ev === "car" : eq.petrolTwoWheeler || eq.ev === "two-wheeler";
 }
 
-/** Sends an odometer photo and reading. It waits for an administrator; nothing counts until it is approved. */
-export async function submitOdometer(user: User, input: { vehicle: VehicleKind; reading: number; image: string; fingerprint: string }, now: Date = new Date()): Promise<{ id: string; status: "pending" }> {
+/**
+ * Sends an odometer photo and reading. When the AI check reads the same number and the jump is ordinary, it is
+ * approved straight away; doubtful photos, big jumps and a random one in five wait for an administrator.
+ */
+export async function submitOdometer(user: User, input: { vehicle: VehicleKind; reading: number; image: string; fingerprint: string }, now: Date = new Date()): Promise<{ id: string; status: "pending" | "approved" }> {
   if (!hasVehicle(user, input.vehicle)) throw new ApiError(403, `Your home profile has no ${VEHICLE_LABEL[input.vehicle].toLowerCase()}. Add it under My home first.`);
   const repo = getRepository();
   const [mine, everyone] = await Promise.all([repo.listOdometerReadings({ userId: user.id }), repo.listOdometerReadings()]);
@@ -32,6 +36,12 @@ export async function submitOdometer(user: User, input: { vehicle: VehicleKind; 
   if (aiCheck && clearlyWrong(aiCheck)) throw new ApiError(422, `${aiCheck.verdict === "does_not_match" ? aiCheck.reason : "This looks like a photo of a screen or a picture from the internet. Please take a photo of the real thing in your home."} (Checked by AI.)`);
   const reading: OdometerReading = { id: randomUUID(), userId: user.id, vehicle: input.vehicle, reading: input.reading, readOn, status: "pending", image: input.image, imageSha256, fingerprint: input.fingerprint, createdAt: now.toISOString(), aiCheck };
   await repo.addOdometerReading(reading);
+  const last = mine.filter((r) => r.vehicle === input.vehicle && r.status === "approved").sort((a, b) => b.reading - a.reading)[0];
+  const route = photoRoute(aiCheck, { highValue: !!last && input.reading - last.reading > AUTO_APPROVE_MAX_KM, randomPick: randomInt(RANDOM_REVIEW_ODDS) === 0 });
+  if (route === "auto") {
+    await reviewOdometer(reading.id, "approved", now);
+    return { id: reading.id, status: "approved" };
+  }
   return { id: reading.id, status: "pending" };
 }
 

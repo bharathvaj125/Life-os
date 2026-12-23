@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
-import type { Repository } from "./repository";
+import type { CampusEvent, CampusLog, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
+import { CampusNotReady, type Repository } from "./repository";
 
 /**
  * Supabase PostgreSQL adapter. It uses the service-role key, which exists only on the server: sessions
@@ -45,7 +45,7 @@ const fromVendor = (v: Vendor) => ({ id: v.id, name: v.name, city: v.city, pinco
 const toProof = (r: Row): BillProof => ({ id: r.id as string, userId: r.user_id as string, period: r.period as string, consumerHash: r.consumer_hash as string, consumerLast4: r.consumer_last4 as string, previousReading: Number(r.previous_reading), currentReading: Number(r.current_reading), multiplier: Number(r.multiplier), units: Number(r.units), amountInr: r.amount_inr == null ? undefined : Number(r.amount_inr), source: r.source as BillProof["source"], details: (r.details as BillProof["details"]) ?? undefined, createdAt: r.created_at as string });
 const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.period, consumer_hash: p.consumerHash, consumer_last4: p.consumerLast4, previous_reading: p.previousReading, current_reading: p.currentReading, multiplier: p.multiplier, units: p.units, amount_inr: p.amountInr ?? null, source: p.source, details: p.details ?? null, created_at: p.createdAt });
 
-const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
+const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined, imageSha256: (r.image_sha256 as string | null) ?? undefined });
 
 const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 
@@ -53,16 +53,72 @@ const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r
  * Inserts a photo row with Claude's notes. If the database does not have the ai_check column yet (migration
  * 20261222200000 not run), the row is saved without the notes instead of failing the upload.
  */
-async function insertWithAiCheck(table: "task_proofs" | "odometer_readings", row: Row, aiCheck: unknown) {
-  if (!aiCheck) return db().from(table).insert(row);
-  const first = await db().from(table).insert({ ...row, ai_check: aiCheck });
-  const missingColumn = first.error && (first.error.code === "PGRST204" || first.error.code === "42703");
-  return missingColumn ? db().from(table).insert(row) : first;
+async function insertWithAiCheck(table: "task_proofs" | "odometer_readings", row: Row, aiCheck: unknown, extra: Row = {}) {
+  const missingColumn = (e: { code?: string } | null) => !!e && (e.code === "PGRST204" || e.code === "42703");
+  const tries: Row[] = [{ ...row, ...extra, ...(aiCheck ? { ai_check: aiCheck } : {}) }];
+  if (Object.keys(extra).length) tries.push({ ...row, ...(aiCheck ? { ai_check: aiCheck } : {}) });
+  if (aiCheck) tries.push(row);
+  let result = await db().from(table).insert(tries[0]);
+  for (const next of tries.slice(1)) {
+    if (!missingColumn(result.error)) break;
+    result = await db().from(table).insert(next);
+  }
+  return result;
 }
 const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined, prizeId: (r.prize_id as string | null) ?? undefined, voucherCode: (r.voucher_code as string | null) ?? undefined, voucherExpiresAt: (r.voucher_expires_at as string | null) ?? undefined, redeemedAt: (r.redeemed_at as string | null) ?? undefined, redeemedBy: (r.redeemed_by as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
 const toMessage = (r: Row): QuoteMessage => ({ id: r.id as string, requestId: r.request_id as string, authorId: r.author_id as string, authorRole: r.author_role as QuoteMessage["authorRole"], body: r.body as string, createdAt: r.created_at as string });
+
+// ---------- Campus tables ----------
+// Each row keeps the whole record in a jsonb "data" column, with the columns used for lookups and uniqueness
+// copied next to it. Log photos live in their own column so lists never download them.
+
+/** The campus tables are missing (migration 20261223100000 not run yet). */
+const missingTable = (e: { code?: string } | null) => !!e && (e.code === "PGRST205" || e.code === "42P01");
+
+/** Reads return nothing while the tables are missing; writes say so clearly. */
+function campusRead<T>(error: { code?: string } | null, rows: T[] | null): T[] {
+  if (missingTable(error)) return [];
+  if (error) throw error;
+  return rows ?? [];
+}
+function campusWrite(error: { code?: string } | null) {
+  if (missingTable(error)) throw new CampusNotReady();
+  if (error) throw error;
+}
+
+const collegeRow = (c: College) => ({ id: c.id, domain: c.domain, status: c.status, data: c, created_at: c.createdAt });
+const memberRow = (m: CampusMember) => ({ user_id: m.userId, college_id: m.collegeId, status: m.status, data: m, joined_at: m.joinedAt });
+const eventRow = (e: CampusEvent) => ({ id: e.id, college_id: e.collegeId, data: e, created_at: e.createdAt });
+const logRow = (l: CampusLog) => {
+  const { image, ...rest } = l;
+  return { id: l.id, user_id: l.userId, college_id: l.collegeId, status: l.status, dedupe_key: l.dedupeKey, data: rest, image: image ?? null, created_at: l.createdAt };
+};
+const toLog = (r: Row): CampusLog => ({ ...(r.data as CampusLog), image: r.image === undefined ? undefined : ((r.image as string | null) ?? null) });
+
+async function campusPages(table: string, columns: string, apply: (q: ReturnType<ReturnType<SupabaseClient["from"]>["select"]>) => typeof q): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await apply(db().from(table).select(columns)).range(from, from + PAGE - 1);
+    const got = campusRead(error, data as Row[] | null);
+    rows.push(...got);
+    if (got.length < PAGE) return rows;
+  }
+}
+
+async function getEvent(id: string): Promise<CampusEvent | null> {
+  const { data, error } = await db().from("campus_events").select("data").eq("id", id).maybeSingle();
+  if (missingTable(error)) return null;
+  if (error) throw error;
+  return data ? (data.data as CampusEvent) : null;
+}
+async function getLog(id: string): Promise<CampusLog | null> {
+  const { data, error } = await db().from("campus_logs").select("data, image").eq("id", id).maybeSingle();
+  if (missingTable(error)) return null;
+  if (error) throw error;
+  return data ? toLog(data as Row) : null;
+}
 
 export function supabaseStore(): Repository {
   return {
@@ -156,7 +212,7 @@ export function supabaseStore(): Repository {
     },
 
     async addTaskProof(proof) {
-      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck);
+      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck, proof.imageSha256 ? { image_sha256: proof.imageSha256 } : {});
       if (!error) return { ok: true as const };
       if (error.code === "23505") return { ok: false as const, reason: "exists" as const };
       throw error;
@@ -292,6 +348,83 @@ export function supabaseStore(): Repository {
       if (error) throw error;
       return data ? toVendor(data) : null;
     },
+    async addCollege(college) {
+      campusWrite((await db().from("colleges").insert(collegeRow(college))).error);
+    },
+    async listColleges() {
+      return (await campusPages("colleges", "data", (q) => q.order("created_at"))).map((r) => r.data as College);
+    },
+    async updateCollege(id, patch) {
+      const { data, error } = await db().from("colleges").select("data").eq("id", id).maybeSingle();
+      if (missingTable(error)) return null;
+      if (error) throw error;
+      if (!data) return null;
+      const next = { ...(data.data as College), ...patch };
+      campusWrite((await db().from("colleges").update(collegeRow(next)).eq("id", id)).error);
+      return next;
+    },
+
+    async upsertCampusMember(member) {
+      campusWrite((await db().from("campus_members").upsert(memberRow(member), { onConflict: "user_id" })).error);
+    },
+    async listCampusMembers(collegeId) {
+      return (await campusPages("campus_members", "data", (q) => (collegeId ? q.eq("college_id", collegeId) : q))).map((r) => r.data as CampusMember);
+    },
+    async updateCampusMember(userId, patch) {
+      const { data, error } = await db().from("campus_members").select("data").eq("user_id", userId).maybeSingle();
+      if (missingTable(error)) return null;
+      if (error) throw error;
+      if (!data) return null;
+      const next = { ...(data.data as CampusMember), ...patch };
+      campusWrite((await db().from("campus_members").update(memberRow(next)).eq("user_id", userId)).error);
+      return next;
+    },
+    async removeCampusMember(userId) {
+      campusWrite((await db().from("campus_members").delete().eq("user_id", userId)).error);
+    },
+
+    async addCampusEvent(event) {
+      campusWrite((await db().from("campus_events").insert(eventRow(event))).error);
+    },
+    async listCampusEvents(collegeId) {
+      return (await campusPages("campus_events", "data", (q) => q.eq("college_id", collegeId).order("created_at", { ascending: false }))).map((r) => r.data as CampusEvent);
+    },
+    getCampusEvent: getEvent,
+    async closeCampusEvent(id) {
+      const event = await getEvent(id);
+      if (!event) return;
+      campusWrite((await db().from("campus_events").update(eventRow({ ...event, closed: true })).eq("id", id)).error);
+    },
+
+    async addCampusLog(log) {
+      const { error } = await db().from("campus_logs").insert(logRow(log));
+      if (error?.code === "23505") {
+        const { data } = await db().from("campus_logs").select("data").eq("user_id", log.userId).eq("dedupe_key", log.dedupeKey).maybeSingle();
+        return { created: false, log: data ? (data.data as CampusLog) : log };
+      }
+      campusWrite(error);
+      return { created: true, log };
+    },
+    async listCampusLogs(filter) {
+      const columns = filter.withImages ? "data, image" : "data";
+      const rows = await campusPages("campus_logs", columns, (q) => {
+        let x = q;
+        if (filter.collegeId) x = x.eq("college_id", filter.collegeId);
+        if (filter.userId) x = x.eq("user_id", filter.userId);
+        if (filter.status) x = x.eq("status", filter.status);
+        return x.order("created_at", { ascending: false });
+      });
+      return rows.map(toLog);
+    },
+    getCampusLog: getLog,
+    async updateCampusLog(id, patch) {
+      const current = await getLog(id);
+      if (!current) return null;
+      const next = { ...current, ...patch };
+      campusWrite((await db().from("campus_logs").update(logRow(next)).eq("id", id)).error);
+      return next;
+    },
+
     async listVendors() {
       return (await fetchAll("vendors")).map(toVendor);
     },

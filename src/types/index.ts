@@ -255,6 +255,8 @@ export interface TaskProof {
   createdAt: string;
   reviewedAt?: string;
   aiCheck?: AiPhotoCheck;
+  /** Hash of the photo, kept after the photo is deleted so the same picture cannot be sent again. */
+  imageSha256?: string;
 }
 
 export type VehicleKind = "car" | "two-wheeler";
@@ -310,6 +312,108 @@ export interface RewardCard {
   redeemedBy?: string;
 }
 
+// ---------- Campus (colleges) ----------
+
+export type CollegeStatus = "pending" | "verified" | "rejected";
+/** How a college proved it owns its email domain. "admin" means an administrator checked it by hand. */
+export type CollegeProof = "dns" | "email" | "admin" | "sample";
+
+/**
+ * A college on LiFE-OS. Its email domain is read from its official website, and the college proves it owns the
+ * domain (a DNS TXT record, or a Google-verified mailbox that is published on the website) before students can join.
+ */
+export interface College {
+  id: string;
+  name: string;
+  /** AISHE code, e.g. C-12345 (college), U-0123 (university), S-12345 (standalone). */
+  aisheCode: string;
+  city: string;
+  website: string;
+  /** Email domain students and staff use, e.g. college.ac.in. */
+  domain: string;
+  /** Email addresses published on the official website, read when the college registered. */
+  publishedEmails: string[];
+  departments: string[];
+  hostels: string[];
+  status: CollegeStatus;
+  proof?: CollegeProof;
+  /** The value of the DNS TXT record that proves ownership: lifeos-verify=<token>. */
+  dnsToken: string;
+  verifiedAt?: string;
+  coordinatorId: string;
+  isSample: boolean;
+  createdAt: string;
+}
+
+export type CampusRole = "student" | "coordinator";
+/** How a member proved they belong: a Google mailbox on the college domain, the coordinator's approval, or a sample college. */
+export type CampusJoinProof = "google" | "coordinator" | "sample" | "founder";
+
+export interface CampusMember {
+  userId: string;
+  collegeId: string;
+  role: CampusRole;
+  department: string;
+  hostel: string | null;
+  /** Pending members wait for the coordinator and cannot log anything yet. */
+  status: "pending" | "active";
+  proof: CampusJoinProof;
+  /** The college email that proved membership (only its domain is ever shown to others). */
+  email?: string;
+  /** A family home whose verified savings also count for this student's college. */
+  familyUserId?: string;
+  familyLinkedAt?: string;
+  joinedAt: string;
+}
+
+/** A campus event with a check-in code that changes every 30 seconds, shown on the coordinator's screen. */
+export interface CampusEvent {
+  id: string;
+  collegeId: string;
+  title: string;
+  /** What attending saves: an entry of the campus action list. */
+  actionId: string;
+  /** The amount each attendee saves, in the action's unit (km, kWh…). */
+  quantityPerAttendee: number;
+  /** Secret behind the rotating code. Never sent to students. */
+  secret: string;
+  createdBy: string;
+  startsAt: string;
+  endsAt: string;
+  closed: boolean;
+  createdAt: string;
+}
+
+export type CampusLogStatus = "approved" | "pending" | "rejected";
+/** verified: checked (QR check-in or coordinator approval); honor: believed, counted at a quarter and capped. */
+export type CampusTrust = "verified" | "honor";
+
+export interface CampusLog {
+  id: string;
+  userId: string;
+  collegeId: string;
+  actionId: string;
+  quantity: number;
+  kg: number;
+  trust: CampusTrust;
+  evidence: "qr" | "photo" | "honor";
+  status: CampusLogStatus;
+  eventId?: string;
+  /** One row per (user, dedupeKey): an event pays once, an honor habit once a day. */
+  dedupeKey: string;
+  loggedOn: string;
+  note?: string;
+  /** A small JPEG as a data URL, kept only until the coordinator has looked at it. */
+  image?: string | null;
+  /** Students who vouched for an honor log. */
+  seconds: string[];
+  /** A random spot-check on an honor log: the student must send a photo in 48 hours. */
+  spotCheck?: "asked" | "answered" | "passed" | "failed";
+  spotCheckDue?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
 export interface StoreData {
   users: User[];
   snapshots: Snapshot[];
@@ -324,4 +428,8 @@ export interface StoreData {
   quoteMessages: QuoteMessage[];
   odometerReadings: OdometerReading[];
   rewardCards: RewardCard[];
+  colleges: College[];
+  campusMembers: CampusMember[];
+  campusEvents: CampusEvent[];
+  campusLogs: CampusLog[];
 }

@@ -57,10 +57,10 @@ export async function withGoogleAccount(raw: unknown): Promise<unknown> {
 
 const usedTickets = new Map<string, number>();
 
-type Ticket = { exp: number; id: string } & ({ kind: "user"; userId: string } | { kind: "signup"; identity: GoogleIdentity });
+type Ticket = { exp: number; id: string; email?: string; hd?: string } & ({ kind: "user"; userId: string } | { kind: "signup"; identity: GoogleIdentity });
 
-export function makeAppTicket(account: GoogleAccount): string {
-  const base = { exp: Date.now() + HANDOFF_MS, id: randomUUID() };
+export function makeAppTicket(account: GoogleAccount, identity?: GoogleIdentity): string {
+  const base = { exp: Date.now() + HANDOFF_MS, id: randomUUID(), email: identity?.email, hd: identity?.hd };
   return seal(account.kind === "user" ? { ...base, kind: "user", userId: account.user.id } : { ...base, kind: "signup", identity: account.identity });
 }
 

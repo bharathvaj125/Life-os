@@ -19,6 +19,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/rewards", label: "Rewards", icon: "Gift" },
     { href: "/schedule", label: "Cleanest hour", icon: "Clock" },
     { href: "/community", label: "Community", icon: "Users" },
+    { href: "/campus", label: "Campus", icon: "GraduationCap" },
     { href: "/resources", label: "Solar", icon: "Sun" },
     { href: "/vendors", label: "Vendors", icon: "Store" },
     { href: "/quotes", label: "Quotes", icon: "MessageSquare" },
@@ -38,6 +39,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/challenges", label: "Challenges", icon: "Trophy" },
     { href: "/admin/vendors", label: "Vendors", icon: "Store" },
     { href: "/admin/proofs", label: "Photos", icon: "Camera" },
+    { href: "/admin/colleges", label: "Colleges", icon: "School" },
   ],
 };
 

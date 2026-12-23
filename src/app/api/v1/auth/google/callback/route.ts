@@ -1,14 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { finishGoogle, GOOGLE_STATE_COOKIE, publicOrigin, type GoogleStart } from "@/lib/auth/google";
-import { endAdminSession, startUserSession, unseal } from "@/lib/auth/session";
+import { endAdminSession, getCurrentUser, startUserSession, unseal } from "@/lib/auth/session";
 import { homeFor } from "@/lib/auth/viewer";
 import { accountForGoogle, makeAppTicket, startGoogleSignup } from "@/services/google-account";
+import { setCampusProof } from "@/services/campus-proof";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type Saved = GoogleStart & { from: "app" | "web"; exp: number };
+type Saved = GoogleStart & { from: "app" | "web"; purpose?: "campus" | "signin"; exp: number };
 
 const APP_MESSAGE: Record<string, string> = {
   cancelled: "Google sign-in was cancelled.",
@@ -41,12 +42,22 @@ export async function GET(request: Request) {
   }
   if (!check.ok) return fail(check.reason);
 
+  // Proving a college mailbox: the person stays signed in to their own LiFE-OS account.
+  if (saved.purpose === "campus" && saved.from === "web") {
+    const current = await getCurrentUser();
+    if (current) {
+      await setCampusProof(current.id, check.identity);
+      return NextResponse.redirect(`${origin}/campus?google=proved`, 303);
+    }
+  }
+
   const account = await accountForGoogle(check.identity);
-  if (saved.from === "app") return appPage(null, `intent://google-signin?t=${encodeURIComponent(makeAppTicket(account))}#Intent;scheme=lifeos;package=org.catalyx.lifeos;end`);
+  if (saved.from === "app") return appPage(null, `intent://google-signin?t=${encodeURIComponent(makeAppTicket(account, check.identity))}#Intent;scheme=lifeos;package=org.catalyx.lifeos;end`);
 
   if (account.kind === "user") {
     await endAdminSession();
     await startUserSession(account.user.id);
+    await setCampusProof(account.user.id, check.identity);
     return NextResponse.redirect(origin + homeFor(account.user.role), 303);
   }
   await startGoogleSignup(account.identity);

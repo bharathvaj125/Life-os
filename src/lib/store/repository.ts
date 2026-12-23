@@ -1,4 +1,15 @@
-import type { BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
+import type { CampusEvent, CampusLog, CampusLogStatus, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
+
+/** Thrown when the campus tables have not been created in the database yet (migration 20261223100000). */
+export class CampusNotReady extends Error {
+  constructor() {
+    super("Campus tables are not set up on the database yet.");
+  }
+}
+
+export type CollegePatch = Partial<Pick<College, "status" | "proof" | "verifiedAt" | "departments" | "hostels" | "publishedEmails">>;
+export type CampusMemberPatch = Partial<Pick<CampusMember, "status" | "familyUserId" | "familyLinkedAt" | "department" | "hostel" | "role">>;
+export type CampusLogPatch = Partial<Pick<CampusLog, "status" | "trust" | "evidence" | "image" | "seconds" | "spotCheck" | "spotCheckDue" | "reviewedAt">>;
 
 export type ScratchResult = Required<Pick<RewardCard, "scratchedAt" | "rewardKind" | "rewardPoints" | "rewardLabel">> & Pick<RewardCard, "prizeId" | "voucherCode" | "voucherExpiresAt">;
 
@@ -66,6 +77,28 @@ export interface Repository {
   findVoucher(code: string): Promise<RewardCard | null>;
   /** Marks a voucher as handed over. Only works once, and only before it expires: returns null otherwise. */
   redeemVoucher(code: string, vendorId: string, at: string): Promise<RewardCard | null>;
+
+  addCollege(college: College): Promise<void>;
+  listColleges(): Promise<College[]>;
+  updateCollege(id: string, patch: CollegePatch): Promise<College | null>;
+
+  /** One college per person: saving again replaces the membership. */
+  upsertCampusMember(member: CampusMember): Promise<void>;
+  listCampusMembers(collegeId?: string): Promise<CampusMember[]>;
+  updateCampusMember(userId: string, patch: CampusMemberPatch): Promise<CampusMember | null>;
+  removeCampusMember(userId: string): Promise<void>;
+
+  addCampusEvent(event: CampusEvent): Promise<void>;
+  listCampusEvents(collegeId: string): Promise<CampusEvent[]>;
+  getCampusEvent(id: string): Promise<CampusEvent | null>;
+  closeCampusEvent(id: string): Promise<void>;
+
+  /** Idempotent on (userId, dedupeKey): a duplicate returns created=false with the original row. */
+  addCampusLog(log: CampusLog): Promise<{ created: boolean; log: CampusLog }>;
+  /** Photos are left out unless withImages is set (they are large and only the review queue needs them). */
+  listCampusLogs(filter: { collegeId?: string; userId?: string; status?: CampusLogStatus; withImages?: boolean }): Promise<CampusLog[]>;
+  getCampusLog(id: string): Promise<CampusLog | null>;
+  updateCampusLog(id: string, patch: CampusLogPatch): Promise<CampusLog | null>;
 
   listVendors(): Promise<Vendor[]>;
   addVendor(vendor: Vendor): Promise<Vendor>;

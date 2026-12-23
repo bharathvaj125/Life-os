@@ -204,7 +204,9 @@ Row level security is enabled on every table with **no** public policy. The brow
 | Solar payback | `net cost ÷ yearly saving`, low to high | Subsidy follows PM Surya Ghar as last known and is **flagged unverified** in the UI. |
 | Solar today | `kWp × forecast radiation (kWh/m²) × 0.75` | Radiation from Open-Meteo at city level; 0.75 is a performance ratio. A planning estimate. |
 | Scanned bill check | `(present reading − previous reading) × multiplier = billed units`, within 1 unit | Proves the bill is internally consistent, not that it is genuine: only the distribution company can confirm that. OCR often misreads characters, so the parser keeps several candidates per number and picks the combination that adds up. |
-| Bill savings bonus | `(last month's kWh − this month's kWh) ÷ last month's kWh`, 5% to 50% | 30, 50 or 70 points by size of the drop, once per month. Units are entered by the household, so this is bill-based, not audited. |
+| Points | `10 × kg CO₂ saved` | One rule for every action, at home and on campus. Honor logs count at 25%, capped at 20 points a day ([`carbon-points.ts`](src/lib/calculations/carbon-points.ts)). |
+| Bill savings | `(previous kWh − this kWh) × grid factor × 10` points, for a drop of 5% to 50% | Measured against the previous bill period, once per period. Drops under 5% are normal variation; over 50% (a vacant home or a typing error) earn nothing. Strongest when the bill is the official TNPDCL PDF. |
+| Campus bus week | `km × (usual mode's factor − bus factor)` per attendee | Only the change counts: 0.02 kg/km from a petrol two-wheeler, 0.14 from a car, nothing for students who already come by bus, cycle or on foot. The usual mode is asked when a student joins. |
 | Cleanest Hour | `kWh × factor × hourly intensity index` | The index is an **illustrative model**, not live grid data. |
 | Area totals | Latest snapshot per household, grouped by 3-digit PIN prefix | Groups under 5 households are suppressed. |
 
@@ -252,7 +254,26 @@ How it works: the server runs the OpenID Connect code flow with PKCE, checks the
 
 ### AI photo checks and the AI coach (optional)
 
-Set `ANTHROPIC_API_KEY`. Claude (`claude-opus-5-5`, with server-side fallback) then looks at each proof photo before an administrator does: a photo it is sure is wrong (or a photo of a screen) is sent back at once with the reason; every other photo still waits for a person, with Claude's notes shown beside it. For odometers it reads the km and compares it with the number typed. Claude never awards points. The Footprint page gets an **AI energy coach** card that writes 3 to 5 tips from the home's own bills and the calculator's ranked cuts (no name, address or PIN is sent). Run the migration `supabase/migrations/20261222200000_ai_photo_checks.sql` to keep Claude's notes; without it photos are saved without them.
+Set `ANTHROPIC_API_KEY`. Claude (`claude-opus-5-5`, with server-side fallback) then looks at each proof photo first. The rules are in [`photo-policy.ts`](src/lib/calculations/photo-policy.ts):
+
+| Photo | What happens |
+| --- | --- |
+| The exact same file was sent before | Refused at once (SHA-256 of the photo, kept after the photo is deleted) |
+| Looks like an earlier photo (resized or re-saved) | Never approved automatically; a person decides, with a "looks like a photo sent before" warning (64-bit difference hash) |
+| Claude is sure it is wrong, or it is a photo of a screen | Sent back at once with the reason |
+| Claude says it matches, with confidence 0.8 or more, not reused | Approved automatically, unless it is a high-value claim (300 kg CO₂ a year or more, such as rooftop solar or a solar water heater; an odometer jump over 1,000 km) or one of the 1 in 5 picked at random for a person to check |
+| Anything else | Waits for an administrator, with Claude's notes beside it |
+
+With no key set, every photo waits for a person. For odometers Claude reads the km and compares it with the number typed. The Footprint page gets an **AI energy coach** card that writes 3 to 5 tips from the home's own bills and the calculator's ranked cuts (no name, address or PIN is sent). Run the migration `supabase/migrations/20261222200000_ai_photo_checks.sql` to keep Claude's notes; without it photos are saved without them.
+
+### Campus module
+
+Colleges, departments and hostels compete on the same CO₂ rule as households (`/campus`). Run `supabase/migrations/20261223100000_campus.sql`; until then the Campus page shows sample colleges only.
+
+- **Joining a college.** A coordinator registers the college with its AISHE code and official website. The server reads the site to find the email domain (it ignores look-alikes such as `bootstrap@4.6.1` in script links and refuses public mail such as Gmail) and the college proves it owns the domain with a DNS TXT record `lifeos-verify=<token>` or an address published on its own site. Students join with a mailbox on that domain confirmed through Google sign-in (`/api/v1/auth/google?purpose=campus`, which keeps the account they are signed in to); colleges without student mail let the coordinator approve each student. Membership lasts one academic season (from 1 June), so alumni drop off.
+- **Three ways to log.** Suggested missions (switch-off patrol, bus-and-cycle week, hostel energy battle, e-waste drive, rooftop survey) run as events with a rotating 6-digit QR code that changes every 30 seconds. Measured actions (km, kWh) go to the coordinator with a photo; the same photo twice is refused and look-alikes are flagged. Small habits are honor logs: 25% weight, 20 points a day at most, friends can second them, and 1 in 8 is spot-checked (photo within 48 hours, or that week's honor points are wiped).
+- **Boards.** Students, departments, hostels, and colleges by verified kg per active student (a college needs 5 active students to be ranked). A student can link their family home; only savings made after linking count, and a home counts once per college.
+- **For the college.** The coordinator console (`/campus/console`) runs events, reviews photos and spot-checks, approves members, and exports a CSV for green audits and NAAC Criterion VII. Students get a certificate with a QR code that anyone can check at `/certificate/<token>`.
 
 ### Deploy to Render
 

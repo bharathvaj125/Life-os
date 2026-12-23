@@ -9,7 +9,7 @@ export class CampusNotReady extends Error {
 
 export type CollegePatch = Partial<Pick<College, "status" | "proof" | "verifiedAt" | "departments" | "hostels" | "publishedEmails">>;
 export type CampusMemberPatch = Partial<Pick<CampusMember, "status" | "familyUserId" | "familyLinkedAt" | "department" | "hostel" | "role">>;
-export type CampusLogPatch = Partial<Pick<CampusLog, "status" | "trust" | "evidence" | "image" | "seconds" | "spotCheck" | "spotCheckDue" | "reviewedAt">>;
+export type CampusLogPatch = Partial<Pick<CampusLog, "status" | "trust" | "evidence" | "image" | "seconds" | "spotCheck" | "spotCheckDue" | "reviewedAt" | "imageSha256" | "fingerprint">>;
 
 export type ScratchResult = Required<Pick<RewardCard, "scratchedAt" | "rewardKind" | "rewardPoints" | "rewardLabel">> & Pick<RewardCard, "prizeId" | "voucherCode" | "voucherExpiresAt">;
 

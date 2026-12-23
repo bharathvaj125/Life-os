@@ -18,7 +18,7 @@ export function ProofReview({ proofs, canReview }: { proofs: PendingProof[]; can
       {proofs.map((p) => (
         <div key={p.id} style={{ border: "1px solid var(--sand-200)", borderRadius: "12px", padding: "14px 16px", display: "grid", gap: "10px" }}>
           <div>
-            <strong>{p.taskTitle}</strong> <span className="chip surya">+{p.points} pts</span>
+            <strong>{p.taskTitle}</strong> <span className="chip surya">+{p.points} pts</span>{p.lookAlike ? <> <span className="chip warn">Looks like a photo sent before</span></> : null}
             <p className="muted" style={{ margin: "4px 0 0", fontSize: "13.5px" }}>
               {p.displayName} · {p.pincode} · sent {new Date(p.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
             </p>

@@ -1,6 +1,31 @@
 import { EMISSION_FACTORS as F } from "@/lib/calculations/emission-factors";
 
+import type { CampusCommute } from "@/types";
+
 export type CampusUnit = "km" | "kWh" | "times";
+
+/**
+ * kg of CO₂ saved per km when a student takes the bus instead of their usual way to college. Only a change counts:
+ * a student who already comes by bus, cycle or on foot, or lives on campus, saves nothing on a bus-and-cycle week.
+ */
+export const BUS_SAVING_PER_KM: Record<CampusCommute, number> = {
+  "two-wheeler": Math.round((F.bikeKgPerKm - F.publicKgPerKm) * 1000) / 1000,
+  car: Math.round((F.carKgPerKm - F.publicKgPerKm) * 1000) / 1000,
+  bus: 0,
+  "cycle-walk": 0,
+  "on-campus": 0,
+};
+
+export const COMMUTE_LABEL: Record<CampusCommute, string> = {
+  "two-wheeler": "Petrol two-wheeler",
+  car: "Car",
+  bus: "Bus or train",
+  "cycle-walk": "Cycle or walk",
+  "on-campus": "I live on campus",
+};
+
+/** Travel missions whose saving depends on the student's usual mode. */
+export const COMMUTE_MISSIONS = new Set(["bus-cycle-week"]);
 
 /**
  * What students can do on campus. Every entry turns a quantity into kg of CO₂ with the same factors the household
@@ -47,7 +72,7 @@ export const CAMPUS_ACTIONS: CampusAction[] = [
     kind: "mission",
     unit: "km",
     kgPerUnit: F.bikeKgPerKm - F.publicKgPerKm,
-    basis: `km by bus instead of a petrol two-wheeler × ${round3(F.bikeKgPerKm - F.publicKgPerKm)} kg (${F.bikeKgPerKm} − ${F.publicKgPerKm} kg per km).`,
+    basis: `km by bus instead of the student's usual mode: × ${round3(F.bikeKgPerKm - F.publicKgPerKm)} kg for a petrol two-wheeler (${F.bikeKgPerKm} − ${F.publicKgPerKm}), × ${round3(F.carKgPerKm - F.publicKgPerKm)} kg for a car; nothing for students who already come by bus, cycle or on foot.`,
     suggested: 50,
     max: 600,
     howTo: "Students leave the two-wheeler at home for a week. Check in at the gate each day; set the distance per attendee.",
@@ -165,3 +190,11 @@ export function campusKg(action: CampusAction, quantity: number): number {
 }
 
 export const UNIT_LABEL: Record<CampusUnit, string> = { km: "km", kWh: "kWh", times: "times" };
+
+/** kg for one event attendee. Travel missions count only the change from the student's usual way to college. */
+export function attendeeKg(actionId: string, quantity: number, commute: CampusCommute | undefined): number {
+  const action = getCampusAction(actionId);
+  if (!action) return 0;
+  if (COMMUTE_MISSIONS.has(actionId)) return Math.round(quantity * (commute ? BUS_SAVING_PER_KM[commute] : 0) * 1000) / 1000;
+  return campusKg(action, quantity);
+}

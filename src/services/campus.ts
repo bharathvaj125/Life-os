@@ -1,7 +1,7 @@
 import "server-only";
-import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
-import type { CampusLog, CampusMember, College, User } from "@/types";
+import type { CampusCommute, CampusLog, CampusMember, College, User } from "@/types";
 import { ApiError } from "@/lib/api";
 import { getRepository } from "@/lib/store";
 import { CampusNotReady } from "@/lib/store/repository";
@@ -10,7 +10,8 @@ import { seal, unseal } from "@/lib/auth/session";
 import { istDate } from "@/lib/dates";
 import { carbonPoints } from "@/lib/calculations/carbon-points";
 import { rankingScore } from "@/lib/calculations/ranking";
-import { CAMPUS_ACTIONS, campusKg, getCampusAction, UNIT_LABEL } from "@/lib/campus/actions";
+import { attendeeKg, CAMPUS_ACTIONS, campusKg, COMMUTE_LABEL, COMMUTE_MISSIONS, getCampusAction, UNIT_LABEL } from "@/lib/campus/actions";
+import { hammingHex, SAME_PHOTO_BITS } from "@/lib/calculations/odometer";
 import { emailOnDomain, isPublicMailDomain, normaliseAishe } from "@/lib/campus/domain";
 import { codeFor, codeMatches, msUntilNextCode, windowOf } from "@/lib/campus/rotating-code";
 import { HONOR_WEIGHT, rankColleges, rankGroups, scoreStudents, spotCheckFailed, SPOT_CHECK_HOURS, SPOT_CHECK_ODDS, type CollegeRow, type GroupRow, type StudentScore } from "@/lib/campus/scoring";
@@ -220,10 +221,7 @@ export async function getCampusView(user: User, now: Date = new Date()): Promise
     ? []
     : (await repo.listCampusEvents(college.id).catch(notReady))
         .filter((e) => !e.closed && e.startsAt <= now.toISOString() && e.endsAt > now.toISOString())
-        .map((e) => {
-          const action = getCampusAction(e.actionId);
-          return { id: e.id, title: e.title, endsAt: e.endsAt, kgEach: action ? campusKg(action, e.quantityPerAttendee) : 0, checkedIn: data.logs.some((l) => l.userId === user.id && l.eventId === e.id) };
-        });
+        .map((e) => ({ id: e.id, title: e.title, endsAt: e.endsAt, kgEach: attendeeKg(e.actionId, e.quantityPerAttendee, mine.commute), checkedIn: data.logs.some((l) => l.userId === user.id && l.eventId === e.id) }));
 
   const familyUser = mine.familyUserId ? data.users.get(mine.familyUserId) : undefined;
   const collegeMembers = members.filter((m) => m.collegeId === college.id);
@@ -360,7 +358,7 @@ export async function verifyCollege(user: User, method: "dns" | "email", now: Da
 
 // ---------- Joining ----------
 
-export async function joinCollege(user: User, input: { collegeId: string; department: string; hostel: string | null }, now: Date = new Date()): Promise<{ status: CampusMember["status"]; proof: CampusMember["proof"] }> {
+export async function joinCollege(user: User, input: { collegeId: string; department: string; hostel: string | null; commute?: CampusCommute }, now: Date = new Date()): Promise<{ status: CampusMember["status"]; proof: CampusMember["proof"] }> {
   if (user.role !== "citizen") throw new ApiError(403, "Only household accounts can join a college.");
   const repo = getRepository();
   const data = await loadCampus(now).catch(notReady);
@@ -373,7 +371,7 @@ export async function joinCollege(user: User, input: { collegeId: string; depart
   if (input.hostel && !college.hostels.includes(input.hostel)) throw new ApiError(400, "Choose your hostel from the list, or day scholar.");
 
   let member: CampusMember;
-  const base = { userId: user.id, collegeId: college.id, role: "student" as const, department: input.department, hostel: input.hostel || null, joinedAt: now.toISOString(), familyUserId: existing?.collegeId === college.id ? existing.familyUserId : undefined, familyLinkedAt: existing?.collegeId === college.id ? existing.familyLinkedAt : undefined };
+  const base = { userId: user.id, collegeId: college.id, role: "student" as const, department: input.department, hostel: input.hostel || null, commute: input.commute ?? (existing?.collegeId === college.id ? existing.commute : undefined), joinedAt: now.toISOString(), familyUserId: existing?.collegeId === college.id ? existing.familyUserId : undefined, familyLinkedAt: existing?.collegeId === college.id ? existing.familyLinkedAt : undefined };
   if (college.isSample) member = { ...base, status: "active", proof: "sample" };
   else {
     const proof = await readCampusProof(user.id);
@@ -412,7 +410,22 @@ export interface LogInput {
   quantity: number;
   mode: "honor" | "photo";
   image?: string;
+  /** Look-alike hash worked out on the phone (see photoFingerprint). */
+  fingerprint?: string;
   note?: string;
+}
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/**
+ * Refuses a campus photo that is an exact copy of one sent before. A look-alike (resized or re-saved) is still
+ * accepted, because every campus photo goes to the coordinator anyway, who sees the warning next to it.
+ */
+async function photoHashes(image: string, fingerprint: string | undefined): Promise<{ imageSha256: string; fingerprint?: string }> {
+  const imageSha256 = sha256(image);
+  const earlier = await getRepository().listCampusLogs({});
+  if (earlier.some((l) => l.imageSha256 === imageSha256)) throw new ApiError(422, "This exact photo was sent before. Please take a new photo.");
+  return { imageSha256, ...(fingerprint && /^[0-9a-f]{16}$/.test(fingerprint) ? { fingerprint } : {}) };
 }
 
 export async function logCampusAction(user: User, input: LogInput, now: Date = new Date()): Promise<{ id: string; trust: CampusLog["trust"]; status: CampusLog["status"]; kg: number; points: number; spotCheck: boolean; created: boolean }> {
@@ -431,7 +444,8 @@ export async function logCampusAction(user: User, input: LogInput, now: Date = n
     if (!input.image || !PHOTO_RE.test(input.image) || input.image.length > MAX_PHOTO_CHARS) throw new ApiError(400, "Attach a photo as proof.");
     const waiting = (await repo.listCampusLogs({ userId: user.id, status: "pending" })).length;
     if (waiting >= 5) throw new ApiError(429, "You have 5 photos waiting for your coordinator. Please wait until they are checked.");
-    log = { id: randomUUID(), userId: user.id, collegeId: member.collegeId, actionId: action.id, quantity: input.quantity, kg, trust: "verified", evidence: "photo", status: "pending", dedupeKey: `photo:${randomUUID()}`, loggedOn: today, note: input.note?.slice(0, 200), image: input.image, seconds: [], createdAt: now.toISOString() };
+    const hashes = await photoHashes(input.image, input.fingerprint);
+    log = { id: randomUUID(), userId: user.id, collegeId: member.collegeId, actionId: action.id, quantity: input.quantity, kg, trust: "verified", evidence: "photo", status: "pending", dedupeKey: `photo:${randomUUID()}`, loggedOn: today, note: input.note?.slice(0, 200), image: input.image, ...hashes, seconds: [], createdAt: now.toISOString() };
   } else {
     const spot = !college.isSample && randomInt(SPOT_CHECK_ODDS) === 0;
     log = { id: randomUUID(), userId: user.id, collegeId: member.collegeId, actionId: action.id, quantity: input.quantity, kg, trust: "honor", evidence: "honor", status: "approved", dedupeKey: `honor:${action.id}:${today}`, loggedOn: today, note: input.note?.slice(0, 200), seconds: [], createdAt: now.toISOString(), ...(spot ? { spotCheck: "asked" as const, spotCheckDue: new Date(now.getTime() + SPOT_CHECK_HOURS * 3_600_000).toISOString() } : {}) };
@@ -457,14 +471,14 @@ export async function secondLog(user: User, logId: string, now: Date = new Date(
 }
 
 /** Answers a spot-check with a photo. The coordinator then passes or fails it. */
-export async function answerSpotCheck(user: User, logId: string, image: string, now: Date = new Date()): Promise<void> {
+export async function answerSpotCheck(user: User, logId: string, image: string, now: Date = new Date(), fingerprint?: string): Promise<void> {
   const repo = getRepository();
   const log = await repo.getCampusLog(logId);
   if (!log || log.userId !== user.id) throw new ApiError(404, "That entry was not found.");
   if (log.spotCheck !== "asked") throw new ApiError(409, "This entry is not waiting for a spot-check photo.");
   if (spotCheckFailed(log, now.getTime())) throw new ApiError(410, "The 48 hours for this spot-check have passed.");
   if (!PHOTO_RE.test(image) || image.length > MAX_PHOTO_CHARS) throw new ApiError(400, "Attach a photo as proof.");
-  await repo.updateCampusLog(logId, { image, spotCheck: "answered" });
+  await repo.updateCampusLog(logId, { image, spotCheck: "answered", ...(await photoHashes(image, fingerprint)) });
 }
 
 // ---------- Coordinator ----------
@@ -481,6 +495,8 @@ export interface ReviewItem {
   note?: string;
   image: string;
   loggedOn: string;
+  /** The photo looks like one sent before (resized or re-saved). */
+  lookAlike: boolean;
 }
 
 export interface ConsoleView {
@@ -499,11 +515,13 @@ export async function getConsoleView(user: User, now: Date = new Date()): Promis
   const data = await loadCampus(now);
   const [events, withImages] = await Promise.all([repo.listCampusEvents(college.id), repo.listCampusLogs({ collegeId: college.id, withImages: true })]);
   const memberOf = new Map(data.members.map((m) => [m.userId, m]));
+  const everyPhoto = (await repo.listCampusLogs({})).filter((l) => l.fingerprint);
   const review: ReviewItem[] = withImages
     .filter((l) => (l.status === "pending" || l.spotCheck === "answered") && l.image)
     .map((l) => {
       const action = getCampusAction(l.actionId);
-      return { id: l.id, kind: l.status === "pending" ? ("photo" as const) : ("spot-check" as const), name: nameOf(data, l.userId), department: memberOf.get(l.userId)?.department ?? "", title: action?.title ?? l.actionId, quantity: l.quantity, unit: action ? UNIT_LABEL[action.unit] : "", kg: l.kg, note: l.note, image: l.image!, loggedOn: l.loggedOn };
+      const lookAlike = !!l.fingerprint && everyPhoto.some((o) => o.id !== l.id && hammingHex(o.fingerprint!, l.fingerprint!) <= SAME_PHOTO_BITS);
+      return { id: l.id, kind: l.status === "pending" ? ("photo" as const) : ("spot-check" as const), name: nameOf(data, l.userId), department: memberOf.get(l.userId)?.department ?? "", title: action?.title ?? l.actionId, quantity: l.quantity, unit: action ? UNIT_LABEL[action.unit] : "", kg: l.kg, note: l.note, image: l.image!, loggedOn: l.loggedOn, lookAlike };
     });
   const { students, scores } = await seasonScores(data, now);
   const mine = students.filter((m) => m.collegeId === college.id);
@@ -575,6 +593,8 @@ export interface EventScreen {
   open: boolean;
   endsAt: string;
   attendees: number;
+  /** Travel missions: the kg shown is for a two-wheeler rider; each student's own usual mode decides theirs. */
+  commuteBased: boolean;
 }
 
 /** What the coordinator's screen shows: the code for this 30-second window and who has checked in. */
@@ -586,7 +606,7 @@ export async function eventScreen(user: User, eventId: string, now: Date = new D
   const action = getCampusAction(e.actionId);
   const ms = now.getTime();
   const attendees = (await repo.listCampusLogs({ collegeId: college.id })).filter((l) => l.eventId === e.id).length;
-  return { id: e.id, title: e.title, actionTitle: action?.title ?? e.actionId, kgEach: action ? campusKg(action, e.quantityPerAttendee) : 0, code: codeFor(e.secret, windowOf(ms)), msLeft: msUntilNextCode(ms), window: windowOf(ms), open: !e.closed && e.endsAt > now.toISOString(), endsAt: e.endsAt, attendees };
+  return { id: e.id, title: e.title, actionTitle: action?.title ?? e.actionId, kgEach: action ? campusKg(action, e.quantityPerAttendee) : 0, code: codeFor(e.secret, windowOf(ms)), msLeft: msUntilNextCode(ms), window: windowOf(ms), open: !e.closed && e.endsAt > now.toISOString(), endsAt: e.endsAt, attendees, commuteBased: COMMUTE_MISSIONS.has(e.actionId) };
 }
 
 export async function closeCampusEvent(user: User, eventId: string): Promise<void> {
@@ -597,7 +617,7 @@ export async function closeCampusEvent(user: User, eventId: string): Promise<voi
   await repo.closeCampusEvent(eventId);
 }
 
-export async function checkIn(user: User, input: { code: string; eventId?: string }, now: Date = new Date()): Promise<{ created: boolean; title: string; kg: number; points: number }> {
+export async function checkIn(user: User, input: { code: string; eventId?: string }, now: Date = new Date()): Promise<{ created: boolean; title: string; kg: number; points: number; note?: string }> {
   const key = `campus-code:${user.id}`;
   if (isBlocked(key, 12)) throw new ApiError(429, "Too many wrong codes. Please wait 15 minutes.");
   const { member } = await activeStudent(user, now);
@@ -609,10 +629,10 @@ export async function checkIn(user: User, input: { code: string; eventId?: strin
     recordFailure(key);
     throw new ApiError(400, "That code is not right or has already changed. Codes change every 30 seconds: scan or type the one on the screen now.");
   }
-  const action = getCampusAction(event.actionId);
-  const kg = action ? campusKg(action, event.quantityPerAttendee) : 0;
+  const kg = attendeeKg(event.actionId, event.quantityPerAttendee, member.commute);
+  const note = COMMUTE_MISSIONS.has(event.actionId) && kg === 0 ? (member.commute ? `You usually come by ${COMMUTE_LABEL[member.commute].toLowerCase()}, so this trip saves nothing new, but your attendance counts.` : "Tell us how you usually travel to college (join again on Campus) so your bus trips can count.") : undefined;
   const saved = await repo.addCampusLog({ id: randomUUID(), userId: user.id, collegeId: member.collegeId, actionId: event.actionId, quantity: event.quantityPerAttendee, kg, trust: "verified", evidence: "qr", status: "approved", eventId: event.id, dedupeKey: `event:${event.id}`, loggedOn: istDate(now), seconds: [], createdAt: nowIso });
-  return { created: saved.created, title: event.title, kg, points: carbonPoints(kg) };
+  return { created: saved.created, title: event.title, kg: saved.log.kg, points: carbonPoints(saved.log.kg), note };
 }
 
 // ---------- Audit export ----------
@@ -637,7 +657,7 @@ export async function auditCsv(user: User, now: Date = new Date()): Promise<{ fi
     const action = getCampusAction(l.actionId);
     const m = memberOf.get(l.userId);
     const weighted = l.trust === "honor" ? Math.round(carbonPoints(l.kg) * HONOR_WEIGHT) : carbonPoints(l.kg);
-    return [l.loggedOn, nameOf(data, l.userId), m?.department ?? "", m?.hostel ?? "", action?.title ?? l.actionId, l.quantity, action ? UNIT_LABEL[action.unit] : "", l.kg, weighted, l.evidence === "qr" ? "QR check-in" : l.evidence === "photo" ? "Photo checked by coordinator" : "Honor", l.trust === "verified" ? "Checked" : spotCheckFailed(l, now.getTime()) ? "Honor (spot-check failed: not counted)" : "Honor (25%, capped)", l.eventId ? events.get(l.eventId) ?? "" : "", action?.basis ?? ""];
+    return [l.loggedOn, nameOf(data, l.userId), m?.department ?? "", m?.hostel ?? "", m?.commute ? COMMUTE_LABEL[m.commute] : "", action?.title ?? l.actionId, l.quantity, action ? UNIT_LABEL[action.unit] : "", l.kg, weighted, l.evidence === "qr" ? "QR check-in" : l.evidence === "photo" ? "Photo checked by coordinator" : "Honor", l.trust === "verified" ? "Checked" : spotCheckFailed(l, now.getTime()) ? "Honor (spot-check failed: not counted)" : "Honor (25%, capped)", l.eventId ? events.get(l.eventId) ?? "" : "", action?.basis ?? ""];
   });
   const checkedKg = logs.filter((l) => l.trust === "verified").reduce((n, l) => n + l.kg, 0);
   const head = [
@@ -646,7 +666,7 @@ export async function auditCsv(user: User, now: Date = new Date()): Promise<{ fi
     `# Season ${seasonLabel(today)}, exported ${now.toISOString()}; ${logs.length} actions; ${Math.round(checkedKg * 10) / 10} kg CO2 from checked actions`,
     `# Grid factor 0.71 kg CO2 per kWh (CEA); points = 10 per kg; honor counted at 25%, at most 20 points a day`,
   ];
-  const header = ["Date", "Student", "Department", "Hostel", "Action", "Quantity", "Unit", "kg CO2", "Points", "Evidence", "Trust", "Event", "How the saving is worked out"];
+  const header = ["Date", "Student", "Department", "Hostel", "Usual travel", "Action", "Quantity", "Unit", "kg CO2", "Points", "Evidence", "Trust", "Event", "How the saving is worked out"];
   const csv = [...head, header.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\r\n");
   return { filename: `lifeos-${college.domain}-${today}.csv`, csv };
 }

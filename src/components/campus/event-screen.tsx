@@ -18,6 +18,7 @@ interface Screen {
   open: boolean;
   endsAt: string;
   attendees: number;
+  commuteBased: boolean;
 }
 
 /**
@@ -70,7 +71,7 @@ export function EventScreen({ eventId, initial }: { eventId: string; initial: Sc
       {qr ? <img className="event-qr" src={qr} alt={`Check-in QR code for ${screen.title}`} /> : null}
       <div className="event-code" aria-live="polite">{screen.code.slice(0, 3)} {screen.code.slice(3)}</div>
       <p className="muted" style={{ textAlign: "center", margin: 0 }}>
-        New code in {left} s · {screen.attendees} checked in · {screen.kgEach} kg CO₂ each · open until {new Date(screen.endsAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
+        New code in {left} s · {screen.attendees} checked in · {screen.kgEach} kg CO₂ each{screen.commuteBased ? " for two-wheeler riders (each student's usual travel decides theirs)" : ""} · open until {new Date(screen.endsAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}
       </p>
       <div style={{ textAlign: "center" }}>
         <Button type="button" className="button-outline" disabled={close.pending} onClick={() => confirm("Close this event? Nobody else can check in.") && close.run(() => callApi(`/api/v1/campus/events/${eventId}`, "POST", { op: "close" }), () => setScreen({ ...screen, open: false }))}>

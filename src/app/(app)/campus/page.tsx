@@ -6,7 +6,7 @@ import { CertificateButton, CheckInForm, FamilyInvite, FamilyLinkAccept, JoinCol
 import { requireViewer } from "@/lib/auth/viewer";
 import { googleEnabled } from "@/lib/auth/google";
 import { num } from "@/lib/format";
-import { CAMPUS_ACTIONS } from "@/lib/campus/actions";
+import { CAMPUS_ACTIONS, COMMUTE_LABEL } from "@/lib/campus/actions";
 import { HONOR_DAILY_CAP, MIN_COLLEGE_MEMBERS } from "@/lib/campus/scoring";
 import { getCampusView, readFamilyInvite, type CampusView } from "@/services/campus";
 
@@ -132,7 +132,7 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
             <div className="campus-stat"><b>{myRank?.ranked ? `#${myRank.rank}` : "–"}</b><span>{college.name.length > 28 ? "your college" : college.name} in Tamil Nadu</span></div>
           </div>
           <p className="muted" style={{ marginTop: "-6px" }}>
-            {college.isSample ? <span className="chip">Sample college</span> : <span className="chip">Verified student{m.email ? ` · @${m.email.split("@")[1]}` : ""}</span>} {m.department}{m.hostel ? ` · ${m.hostel}` : " · day scholar"}
+            {college.isSample ? <span className="chip">Sample college</span> : <span className="chip">Verified student{m.email ? ` · @${m.email.split("@")[1]}` : ""}</span>} {m.department}{m.hostel ? ` · ${m.hostel}` : " · day scholar"}{m.commute ? ` · ${COMMUTE_LABEL[m.commute].toLowerCase()}` : ""}
             {view.me?.homePoints ? ` · ${num(view.me.homePoints)} points from home` : ""}
           </p>
 

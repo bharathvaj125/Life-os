@@ -3,7 +3,7 @@ import type { CampusLog, CampusMember, College } from "@/types";
 import { baseDomain, emailOnDomain, emailsOnPage, guessDomain, isPrivateAddress, isPublicMailDomain, normaliseAishe, normaliseWebsite } from "@/lib/campus/domain";
 import { codeFor, codeMatches, CODE_WINDOW_MS, windowOf } from "@/lib/campus/rotating-code";
 import { HONOR_DAILY_CAP, rankColleges, rankGroups, scoreStudents } from "@/lib/campus/scoring";
-import { campusKg, CAMPUS_ACTIONS, getCampusAction } from "@/lib/campus/actions";
+import { attendeeKg, campusKg, CAMPUS_ACTIONS, getCampusAction } from "@/lib/campus/actions";
 import { sampleCampus } from "@/lib/campus/sample";
 import { photoRoute } from "@/lib/calculations/photo-policy";
 import type { AiPhotoCheck } from "@/types";
@@ -91,6 +91,16 @@ describe("campus actions and sample colleges", () => {
     const bus = getCampusAction("bus-instead-of-bike")!;
     expect(campusKg(bus, 100)).toBeCloseTo(100 * bus.kgPerUnit, 3);
     expect(CAMPUS_ACTIONS.every((a) => a.basis.length > 10)).toBe(true);
+  });
+  it("counts a bus week only for students who would otherwise ride or drive", () => {
+    // The abstract's worked example: 10 km a day for 5 days by bus instead of a petrol two-wheeler.
+    expect(attendeeKg("bus-cycle-week", 50, "two-wheeler")).toBeCloseTo(1, 3);
+    expect(attendeeKg("bus-cycle-week", 50, "car")).toBeCloseTo(7, 3);
+    expect(attendeeKg("bus-cycle-week", 50, "bus")).toBe(0);
+    expect(attendeeKg("bus-cycle-week", 50, "on-campus")).toBe(0);
+    expect(attendeeKg("bus-cycle-week", 50, undefined)).toBe(0);
+    // Other missions do not depend on travel.
+    expect(attendeeKg("switch-off-patrol", 2, "bus")).toBeCloseTo(1.42, 2);
   });
   it("builds the same sample colleges for a day", () => {
     const now = new Date("2026-12-23T06:00:00.000Z");

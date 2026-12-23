@@ -5,9 +5,10 @@ import { Camera, Check, Copy, Globe, LogOut, QrCode, Share2, ShieldCheck, Thumbs
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
-import { shrinkToJpeg } from "@/lib/image";
+import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
-import type { CampusAction } from "@/lib/campus/actions";
+import { COMMUTE_LABEL, type CampusAction } from "@/lib/campus/actions";
+import type { CampusCommute } from "@/types";
 
 const selectStyle = { padding: "10px 12px", minHeight: "44px", borderRadius: "10px", fontSize: "15px", background: "var(--sand-50)", border: "1.5px solid var(--sand-200)", width: "100%" } as const;
 
@@ -56,6 +57,7 @@ export function JoinCollege({ colleges, proofEmail, googleOn, defaultId }: { col
   const college = colleges.find((c) => c.id === collegeId);
   const [department, setDepartment] = useState("");
   const [hostel, setHostel] = useState("");
+  const [commute, setCommute] = useState<CampusCommute | "">("");
   const onDomain = !!(college && proofEmail && (proofEmail.endsWith(`@${college.domain}`) || proofEmail.endsWith(`.${college.domain}`)));
 
   if (colleges.length === 0) return <p className="muted">No college is open yet. Register yours below.</p>;
@@ -88,6 +90,14 @@ export function JoinCollege({ colleges, proofEmail, googleOn, defaultId }: { col
               {college.hostels.map((h) => <option key={h}>{h}</option>)}
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="join-commute">Usual way to college</label>
+            <select id="join-commute" style={selectStyle} value={commute} onChange={(e) => setCommute(e.target.value as CampusCommute | "")}>
+              <option value="">Choose…</option>
+              {(Object.keys(COMMUTE_LABEL) as CampusCommute[]).map((c) => <option key={c} value={c}>{COMMUTE_LABEL[c]}</option>)}
+            </select>
+            <small>Bus weeks count only the change from this.</small>
+          </div>
         </div>
       ) : null}
       {college && !college.isSample ? (
@@ -102,7 +112,7 @@ export function JoinCollege({ colleges, proofEmail, googleOn, defaultId }: { col
           <small className="muted">Your coordinator will approve your request.</small>
         )
       ) : null}
-      <Button type="button" disabled={pending || !college || !department} onClick={() => run(() => callApi("/api/v1/campus/join", "POST", { collegeId, department, hostel: hostel || null }))}>
+      <Button type="button" disabled={pending || !college || !department || !commute} onClick={() => run(() => callApi("/api/v1/campus/join", "POST", { collegeId, department, hostel: hostel || null, commute: commute || undefined }))}>
         {pending ? "Joining…" : college && !college.isSample && !onDomain ? "Send join request" : "Join"}
       </Button>
       <FormError message={error} />
@@ -196,7 +206,7 @@ export function CheckInForm() {
     <div style={{ display: "grid", gap: "8px" }}>
       <div style={{ display: "flex", gap: "8px" }}>
         <input aria-label="Six-digit event code" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} style={{ flex: 1, fontSize: "20px", letterSpacing: "4px", textAlign: "center" }} />
-        <Button type="button" disabled={pending || code.length !== 6} onClick={() => run(() => callApi<{ title: string; points: number; created: boolean }>("/api/v1/campus/checkin", "POST", { code }), (d) => { setDone(d.created ? `Checked in to ${d.title}: +${d.points} pts` : `You were already checked in to ${d.title}.`); setCode(""); })}>
+        <Button type="button" disabled={pending || code.length !== 6} onClick={() => run(() => callApi<{ title: string; points: number; created: boolean; note?: string }>("/api/v1/campus/checkin", "POST", { code }), (d) => { setDone(`${d.created ? `Checked in to ${d.title}: +${d.points} pts.` : `You were already checked in to ${d.title}.`}${d.note ? ` ${d.note}` : ""}`); setCode(""); })}>
           <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}><QrCode size={15} /> {pending ? "Checking…" : "Check in"}</span>
         </Button>
       </div>
@@ -209,18 +219,21 @@ export function CheckInForm() {
 function usePhoto() {
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [fingerprint, setFingerprint] = useState<string | undefined>(undefined);
   const [photoError, setPhotoError] = useState<string | null>(null);
   async function pick(file: File | undefined) {
     setPhotoError(null);
     if (!file) return;
     try {
-      setPhoto(await shrinkToJpeg(file));
+      const image = await shrinkToJpeg(file);
+      setPhoto(image);
+      setFingerprint(await photoFingerprint(image).catch(() => undefined));
     } catch {
       setPhotoError("That photo could not be read. Try another one.");
     }
   }
   const picker = <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} aria-label="Choose a photo" />;
-  return { input, photo, setPhoto, photoError, picker };
+  return { input, photo, fingerprint, setPhoto, photoError, picker };
 }
 
 export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; isSample: boolean }) {
@@ -230,7 +243,7 @@ export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; 
   const action = loggable.find((a) => a.id === actionId);
   const [quantity, setQuantity] = useState(String(action?.suggested ?? 1));
   const [mode, setMode] = useState<"honor" | "photo">(action?.kind === "measured" && !isSample ? "photo" : "honor");
-  const { input, photo, setPhoto, photoError, picker } = usePhoto();
+  const { input, photo, fingerprint, setPhoto, photoError, picker } = usePhoto();
   const [result, setResult] = useState<string | null>(null);
   const qty = Number(quantity);
   const kg = action ? Math.round(qty * action.kgPerUnit * 100) / 100 : 0;
@@ -281,7 +294,7 @@ export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; 
       <p className="muted" style={{ margin: 0, fontSize: "13.5px" }}>
         {kg > 0 ? <>About <strong>{kg} kg CO₂</strong>, <strong>{pts} pts</strong>{mode === "honor" ? " (honor counts at 25%, at most 20 points a day)" : " once your coordinator checks the photo"}.</> : "Enter an amount."}
       </p>
-      <Button type="button" disabled={pending || !action || !(qty > 0) || (mode === "photo" && !photo)} onClick={() => run(() => callApi<{ points: number; spotCheck: boolean; status: string }>("/api/v1/campus/logs", "POST", { actionId, quantity: qty, mode, image: mode === "photo" ? photo : undefined }), (d) => { setResult(d.status === "pending" ? "Sent to your coordinator." : d.spotCheck ? `Logged, +${d.points} pts. Random spot-check: add a photo within 48 hours.` : `Logged, +${d.points} pts.`); setPhoto(null); router.refresh(); })}>
+      <Button type="button" disabled={pending || !action || !(qty > 0) || (mode === "photo" && !photo)} onClick={() => run(() => callApi<{ points: number; spotCheck: boolean; status: string }>("/api/v1/campus/logs", "POST", { actionId, quantity: qty, mode, image: mode === "photo" ? photo : undefined, fingerprint: mode === "photo" ? fingerprint : undefined }), (d) => { setResult(d.status === "pending" ? "Sent to your coordinator." : d.spotCheck ? `Logged, +${d.points} pts. Random spot-check: add a photo within 48 hours.` : `Logged, +${d.points} pts.`); setPhoto(null); router.refresh(); })}>
         {pending ? "Saving…" : "Log it"}
       </Button>
       {result ? <p className="done-badge" style={{ display: "inline-flex", gap: "6px", justifySelf: "start" }}><Check size={15} /> {result}</p> : null}
@@ -304,12 +317,12 @@ export function SecondButton({ id, seconded, count }: { id: string; seconded: bo
 
 export function SpotCheckAnswer({ id }: { id: string }) {
   const { pending, error, run } = useAction();
-  const { input, photo, photoError, picker } = usePhoto();
+  const { input, photo, fingerprint, photoError, picker } = usePhoto();
   return (
     <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
       {picker}
       <button type="button" className="link-button" onClick={() => input.current?.click()}><Camera size={13} /> {photo ? "Retake" : "Add photo"}</button>
-      {photo ? <Button type="button" disabled={pending} onClick={() => run(() => callApi(`/api/v1/campus/logs/${id}`, "POST", { op: "proof", image: photo }))} style={{ padding: "4px 12px", fontSize: "13px" }}>{pending ? "Sending…" : "Send"}</Button> : null}
+      {photo ? <Button type="button" disabled={pending} onClick={() => run(() => callApi(`/api/v1/campus/logs/${id}`, "POST", { op: "proof", image: photo, fingerprint }))} style={{ padding: "4px 12px", fontSize: "13px" }}>{pending ? "Sending…" : "Send"}</Button> : null}
       {photoError || error ? <small className="form-error">{photoError ?? error}</small> : null}
     </span>
   );
@@ -434,6 +447,7 @@ export interface ReviewEntry {
   note?: string;
   image: string;
   loggedOn: string;
+  lookAlike: boolean;
 }
 
 export function ReviewList({ items }: { items: ReviewEntry[] }) {
@@ -444,7 +458,7 @@ export function ReviewList({ items }: { items: ReviewEntry[] }) {
       {items.map((r) => (
         <div key={r.id} style={{ border: "1px solid var(--sand-200)", borderRadius: "12px", padding: "12px 14px", display: "grid", gap: "8px" }}>
           <div>
-            <strong>{r.title}</strong> <span className="chip">{r.kind === "photo" ? "Photo log" : "Spot-check"}</span>
+            <strong>{r.title}</strong> <span className="chip">{r.kind === "photo" ? "Photo log" : "Spot-check"}</span>{r.lookAlike ? <> <span className="chip warn">Looks like a photo sent before</span></> : null}
             <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>{r.name} · {r.department} · {r.quantity} {r.unit} = {r.kg} kg CO₂ · {r.loggedOn}{r.note ? ` · “${r.note}”` : ""}</p>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

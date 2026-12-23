@@ -45,7 +45,7 @@ const fromVendor = (v: Vendor) => ({ id: v.id, name: v.name, city: v.city, pinco
 const toProof = (r: Row): BillProof => ({ id: r.id as string, userId: r.user_id as string, period: r.period as string, consumerHash: r.consumer_hash as string, consumerLast4: r.consumer_last4 as string, previousReading: Number(r.previous_reading), currentReading: Number(r.current_reading), multiplier: Number(r.multiplier), units: Number(r.units), amountInr: r.amount_inr == null ? undefined : Number(r.amount_inr), source: r.source as BillProof["source"], details: (r.details as BillProof["details"]) ?? undefined, createdAt: r.created_at as string });
 const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.period, consumer_hash: p.consumerHash, consumer_last4: p.consumerLast4, previous_reading: p.previousReading, current_reading: p.currentReading, multiplier: p.multiplier, units: p.units, amount_inr: p.amountInr ?? null, source: p.source, details: p.details ?? null, created_at: p.createdAt });
 
-const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined, imageSha256: (r.image_sha256 as string | null) ?? undefined });
+const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined, imageSha256: (r.image_sha256 as string | null) ?? undefined, fingerprint: (r.fingerprint as string | null) ?? undefined });
 
 const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 
@@ -55,8 +55,11 @@ const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r
  */
 async function insertWithAiCheck(table: "task_proofs" | "odometer_readings", row: Row, aiCheck: unknown, extra: Row = {}) {
   const missingColumn = (e: { code?: string } | null) => !!e && (e.code === "PGRST204" || e.code === "42703");
-  const tries: Row[] = [{ ...row, ...extra, ...(aiCheck ? { ai_check: aiCheck } : {}) }];
-  if (Object.keys(extra).length) tries.push({ ...row, ...(aiCheck ? { ai_check: aiCheck } : {}) });
+  // Newest columns are dropped first, one by one, so an older database keeps every column it already has.
+  const ai = aiCheck ? { ai_check: aiCheck } : {};
+  const keys = Object.keys(extra);
+  const tries: Row[] = [];
+  for (let n = keys.length; n >= 0; n--) tries.push({ ...row, ...Object.fromEntries(keys.slice(0, n).map((k) => [k, extra[k]])), ...ai });
   if (aiCheck) tries.push(row);
   let result = await db().from(table).insert(tries[0]);
   for (const next of tries.slice(1)) {
@@ -212,7 +215,7 @@ export function supabaseStore(): Repository {
     },
 
     async addTaskProof(proof) {
-      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck, proof.imageSha256 ? { image_sha256: proof.imageSha256 } : {});
+      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck, { ...(proof.imageSha256 ? { image_sha256: proof.imageSha256 } : {}), ...(proof.fingerprint ? { fingerprint: proof.fingerprint } : {}) });
       if (!error) return { ok: true as const };
       if (error.code === "23505") return { ok: false as const, reason: "exists" as const };
       throw error;

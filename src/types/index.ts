@@ -257,6 +257,8 @@ export interface TaskProof {
   aiCheck?: AiPhotoCheck;
   /** Hash of the photo, kept after the photo is deleted so the same picture cannot be sent again. */
   imageSha256?: string;
+  /** A 64-bit look-alike hash: catches the same picture resized or re-saved. */
+  fingerprint?: string;
 }
 
 export type VehicleKind = "car" | "two-wheeler";
@@ -349,12 +351,17 @@ export type CampusRole = "student" | "coordinator";
 /** How a member proved they belong: a Google mailbox on the college domain, the coordinator's approval, or a sample college. */
 export type CampusJoinProof = "google" | "coordinator" | "sample" | "founder";
 
+/** How a student usually gets to college. Travel missions count only the change from this. */
+export type CampusCommute = "two-wheeler" | "car" | "bus" | "cycle-walk" | "on-campus";
+
 export interface CampusMember {
   userId: string;
   collegeId: string;
   role: CampusRole;
   department: string;
   hostel: string | null;
+  /** Usual way to college, asked when joining. Older memberships may not have it. */
+  commute?: CampusCommute;
   /** Pending members wait for the coordinator and cannot log anything yet. */
   status: "pending" | "active";
   proof: CampusJoinProof;
@@ -412,6 +419,9 @@ export interface CampusLog {
   spotCheckDue?: string;
   reviewedAt?: string;
   createdAt: string;
+  /** Exact and look-alike hashes of the photo, kept after it is deleted so it cannot be sent again. */
+  imageSha256?: string;
+  fingerprint?: string;
 }
 
 export interface StoreData {

@@ -67,6 +67,7 @@ export const vendorSchema = z.object(vendorFields).refine((v) => v.phone || v.we
 export const MAX_PROOF_CHARS = 450_000;
 export const proofSchema = z.object({
   image: z.string().max(MAX_PROOF_CHARS, "That photo is too large. Try again with a smaller one.").regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/, "Send the photo as a JPEG image."),
+  fingerprint: z.string().regex(/^[0-9a-f]{16}$/).optional(),
 });
 export const proofReviewSchema = z.object({ decision: z.enum(["approved", "rejected"]) });
 export const odometerSchema = proofSchema.extend({

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Camera, Check, Clock, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/client-api";
-import { shrinkToJpeg } from "@/lib/image";
+import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
 import type { TaskProofStatus } from "@/types";
 
@@ -48,8 +48,9 @@ export function ProofUpload({ taskId, points, status, done }: { taskId: string; 
       setLocalError("That photo could not be read. Try another one.");
       return;
     }
+    const fingerprint = await photoFingerprint(image).catch(() => undefined);
     await run(
-      () => callApi<{ status: "pending" | "approved" }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image }),
+      () => callApi<{ status: "pending" | "approved" }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image, fingerprint }),
       (d) => {
         setSent(d.status === "approved" ? "approved" : "pending");
         router.refresh();

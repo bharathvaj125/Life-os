@@ -12,6 +12,9 @@ export function PublicHeader() {
           <Link href="/about" className="text-link" style={{ fontSize: "14px" }}>
             How it works
           </Link>
+          <Link href="/privacy" className="text-link" style={{ fontSize: "14px" }}>
+            Privacy
+          </Link>
           <ThemeToggle />
           <Link href="/" className="button button-outline" style={{ padding: "8px 16px", fontSize: "14px" }}>
             Sign in

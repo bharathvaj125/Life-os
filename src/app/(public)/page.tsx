@@ -37,6 +37,9 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
           <Link href="/about" className="chip surya" style={{ padding: "7px 16px" }}>
             How it works
           </Link>
+          <Link href="/privacy" className="chip" style={{ padding: "7px 16px" }}>
+            Privacy
+          </Link>
         </div>
 
         <div className="auth-hero">

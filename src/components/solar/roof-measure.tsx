@@ -81,6 +81,8 @@ interface Props {
 type Step = { kind: "add"; mk: Marker } | { kind: "close" } | { kind: "box" };
 /** Zoom at which a house roof fills a good part of the map. */
 const ROOF_ZOOM = 19;
+/** Below this zoom a house is only a few pixels, so taps zoom in instead of placing corners. */
+const MIN_DRAW_ZOOM = 17;
 /** Side of the starting box: about a usual Tamil Nadu house roof (12 m x 12 m). */
 const BOX_SIDE_M = 12;
 /** Bigger than almost any house roof: a sign the corners are off or the map is zoomed out. */
@@ -225,6 +227,12 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
           // The mouse wheel zooms only after the map is touched, so scrolling the page never gets stuck on it.
           m.scrollWheelZoom.enable();
           if (closedRef.current) return;
+          // Zoomed out, a tap means "show me this place", not a roof corner: a corner there would cover a whole town.
+          if (m.getZoom() < MIN_DRAW_ZOOM) {
+            m.setView(ev.latlng, ROOF_ZOOM);
+            setNote("Zoomed in there. Find your roof, then tap its corners or press Start with a box.");
+            return;
+          }
           const c = addCorner(ev.latlng);
           history.current.push({ kind: "add", mk: c });
           refresh();
@@ -304,6 +312,11 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
   function cornerAtCross() {
     const m = map.current;
     if (!m || closedRef.current) return;
+    if (m.getZoom() < MIN_DRAW_ZOOM) {
+      m.setView(m.getCenter(), ROOF_ZOOM);
+      setNote("Zoomed in. Put the cross on a roof corner and press the button again.");
+      return;
+    }
     const c = addCorner(m.getCenter());
     history.current.push({ kind: "add", mk: c });
     refresh();

@@ -14,9 +14,19 @@
   </head>
   <body>
     <main>
-      <h1>You are offline</h1>
-      <p>LiFE-OS needs an internet connection to load your household. Check your connection and try again.</p>
+      <h1 id="title">You are offline</h1>
+      <p id="message">LiFE-OS needs an internet connection to load your household. It will open by itself when you are back online.</p>
       <button type="button" onclick="location.reload()">Try again</button>
     </main>
+    <script>
+      // Opens the page again by itself: as soon as the connection is back, or every few seconds if it is already on
+      // (then the server is usually just waking up, which can take up to a minute).
+      window.addEventListener("online", () => location.reload());
+      if (navigator.onLine) {
+        document.getElementById("title").textContent = "Connecting to LiFE-OS…";
+        document.getElementById("message").textContent = "Your internet is on, but LiFE-OS did not answer yet. It may be waking up, which can take up to a minute. Trying again by itself.";
+        setTimeout(() => location.reload(), 6000);
+      }
+    </script>
   </body>
 </html>

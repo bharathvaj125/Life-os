@@ -42,14 +42,26 @@ const isPin = (q: string) => /^[1-9]\d{5}$/.test(q.trim());
  * Finds a PIN code or a place name. Uses OpenStreetMap's Nominatim from the browser (free, no key, light use
  * only), and falls back to the town centre we know for Tamil Nadu PIN prefixes, so a PIN always lands somewhere.
  */
+const found = new Map<string, Place>();
+
 export async function findPlace(query: string, signal?: AbortSignal): Promise<Place | null> {
   const q = query.trim();
   if (!q) return null;
+  const known = found.get(q.toLowerCase());
+  if (known) return known;
+  const place = await lookUp(q, signal);
+  // Only real map answers are kept, so a slow moment does not stick a PIN to its town centre for good.
+  if (place?.precision === "exact") found.set(q.toLowerCase(), place);
+  return place;
+}
+
+async function lookUp(q: string, signal?: AbortSignal): Promise<Place | null> {
   const params = new URLSearchParams({ format: "json", limit: "1", countrycodes: "in" });
   if (isPin(q)) params.set("postalcode", q);
   else params.set("q", /tamil\s*nadu|puducherry/i.test(q) ? q : `${q}, Tamil Nadu`);
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal, headers: { "accept-language": "en" } });
+    // A slow answer falls back to the town centre after 5 seconds instead of leaving the person waiting.
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal: signal ?? AbortSignal.timeout(5000), headers: { "accept-language": "en" } });
     if (res.ok) {
       const rows = (await res.json()) as { lat: string; lon: string; display_name: string }[];
       if (rows[0]) return { position: [Number(rows[0].lat), Number(rows[0].lon)], label: rows[0].display_name.split(",").slice(0, 3).join(","), precision: "exact" };

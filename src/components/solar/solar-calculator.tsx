@@ -7,7 +7,7 @@ import { Field, FormError, Stat } from "@/components/ui/field";
 import type { SolarEstimate } from "@/lib/calculations/solar";
 import { solarYieldTodayKwh, type Weather } from "@/lib/calculations/weather";
 import { forecastUrl, parseForecast } from "@/lib/weather/open-meteo";
-import { placeForPincode } from "@/lib/weather/places";
+import { isTamilNaduPin, placeForPincode } from "@/lib/weather/places";
 import { callApi } from "@/lib/client-api";
 import { inr, inrRange, num, numRange } from "@/lib/format";
 import { ArrowRight, Leaf, MapPin, Sun } from "lucide-react";
@@ -42,13 +42,15 @@ interface Props {
   roofCentre?: [number, number];
 }
 
-/** Puts a measured area into the roof box, the way typing it would, so the form and its checks see it. */
-function fillRoofArea(areaM2: number) {
-  const input = document.getElementById("roofAreaM2") as HTMLInputElement | null;
+const isPin = (v: string) => /^[1-9]\d{5}$/.test(v);
+
+/** Puts a value into a form box, the way typing it would, so the form and its checks see it. */
+function fillInput(id: string, value: string, scroll = false) {
+  const input = document.getElementById(id) as HTMLInputElement | null;
   if (!input) return;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, String(areaM2));
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
   input.dispatchEvent(new Event("input", { bubbles: true }));
-  input.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (scroll) input.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPincode, signedIn, roofCentre }: Props) {
@@ -58,15 +60,21 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
   const [weather, setWeather] = useState<Weather | null>(null);
   const [spot, setSpot] = useState<[number, number] | null>(null);
   const [billing, setBilling] = useState<"tn" | "flat">("tn");
+  const [pin, setPin] = useState(defaultPincode ?? "");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setPending(true);
     setError(null);
     const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    fields.pincode = (fields.pincode ?? "").trim();
+    if (fields.pincode && !isPin(fields.pincode)) {
+      setPending(false);
+      return setError("A PIN code has 6 digits and does not start with 0, like 600040. Fix it or leave the box empty.");
+    }
     const body: Record<string, string | number> = { roofAreaM2: fields.roofAreaM2, monthlyKwh: fields.monthlyKwh, shade: fields.shade };
     if (billing === "flat") body.tariffInrPerKwh = fields.tariffInrPerKwh;
-    if (/^[1-9]\d{5}$/.test(fields.pincode ?? "")) body.pincode = fields.pincode;
+    if (fields.pincode) body.pincode = fields.pincode;
     if (spot) Object.assign(body, { lat: Math.round(spot[0] * 1e4) / 1e4, lon: Math.round(spot[1] * 1e4) / 1e4 });
     const [result, w] = await Promise.all([
       callApi<{ estimate: SolarEstimate }>("/api/v1/solar", "POST", body),
@@ -87,7 +95,12 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
     <>
       {roofCentre ? (
         <div style={{ marginBottom: "22px" }}>
-          <RoofMeasure centre={roofCentre} onUse={(area, where) => { fillRoofArea(area); setSpot(where); }} />
+          <RoofMeasure
+            centre={roofCentre}
+            pincode={isPin(pin) ? pin : undefined}
+            onUse={(area, where) => { fillInput("roofAreaM2", String(area), true); setSpot(where); }}
+            onPin={(p) => { setPin(p); fillInput("pincode", p); }}
+          />
         </div>
       ) : null}
       <form onSubmit={submit} className="form" noValidate>
@@ -159,7 +172,14 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             maxLength={6}
             defaultValue={defaultPincode}
             placeholder="e.g. 600040"
-            hint="Picks your town's sunshine record if you did not use the map, and adds today's forecast."
+            onChange={(e) => setPin(e.currentTarget.value.trim())}
+            hint={
+              isPin(pin) && !isTamilNaduPin(pin)
+                ? "This PIN is outside Tamil Nadu, so the estimate uses Chennai's sunshine and no state top-up. Measure on the map for your own spot."
+                : spot
+                  ? "Used for today's forecast. The yield comes from the roof you measured."
+                  : "Moves the map to your area, picks your town's sunshine record, and adds today's forecast."
+            }
           />
         </div>
 

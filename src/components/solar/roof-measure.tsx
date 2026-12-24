@@ -1,19 +1,83 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { LatLngExpression, Map as LMap, Marker, Polygon } from "leaflet";
+import { preconnect } from "react-dom";
+import type { Coords, DoneCallback, GridLayer, GridLayerOptions, LatLngExpression, Map as LMap, Marker, Polygon } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LocateFixed, Ruler, Search, Undo2, Trash2 } from "lucide-react";
 import { findPlace, polygonAreaM2 } from "@/lib/maps/geo";
 
 const SQFT_PER_M2 = 10.7639;
+const IMAGERY = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile";
+const isPin = (q: string) => /^[1-9]\d{5}$/.test(q.trim());
+
+/** Each 256 px square is drawn at 257 px, so neighbours overlap by one pixel. */
+const OVERLAP = 257;
+/** Deepest zoom known to have a picture, per small patch of map (zoom-16 square, about 600 m). */
+const deepestZoom = new Map<string, number>();
+
+/**
+ * Esri's satellite pictures go to street level in big cities but stop a zoom or two earlier in smaller towns and
+ * villages, where Esri sends a grey "Map data not yet available" square. Asking with blankTile=false makes those
+ * squares fail instead, and each failed square is filled from the next zoom out, enlarged. So the map always shows
+ * the closest picture there is, and remembers the patch so the next squares there go straight to it.
+ */
+function satelliteLayer(L: typeof import("leaflet")): GridLayer {
+  const Layer = L.GridLayer.extend({
+    createTile(coords: Coords, done: DoneCallback) {
+      const tile = document.createElement("div");
+      // Squares are drawn 1 px larger (see .sat-tile in globals.css) so no hairline shows between them.
+      tile.className = "sat-tile";
+      const img = document.createElement("img");
+      img.alt = "";
+      img.draggable = false;
+      img.decoding = "async";
+      img.style.position = "absolute";
+      tile.appendChild(img);
+      const patch = coords.z > 16 ? `${coords.x >> (coords.z - 16)}/${coords.y >> (coords.z - 16)}` : "";
+      let z = Math.min(coords.z, (patch && deepestZoom.get(patch)) || coords.z);
+      const show = () => {
+        const scale = 2 ** (coords.z - z);
+        const x = Math.floor(coords.x / scale);
+        const y = Math.floor(coords.y / scale);
+        img.style.width = img.style.height = `${OVERLAP * scale}px`;
+        img.style.left = `${-(coords.x - x * scale) * OVERLAP}px`;
+        img.style.top = `${-(coords.y - y * scale) * OVERLAP}px`;
+        img.src = `${IMAGERY}/${z}/${y}/${x}?blankTile=false`;
+      };
+      img.onload = () => done(undefined, tile);
+      img.onerror = () => {
+        if (z <= Math.max(1, coords.z - 5)) return done(new Error("No picture here"), tile);
+        z -= 1;
+        if (patch) deepestZoom.set(patch, Math.min(deepestZoom.get(patch) ?? z, z));
+        show();
+      };
+      show();
+      return tile;
+    },
+  });
+  const Made = Layer as unknown as new (options: GridLayerOptions) => GridLayer;
+  return new Made({ maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" });
+}
 
 /**
  * Measure a roof on satellite imagery: find the house, click its corners, drag any corner to adjust, and the area is
  * worked out for you. It is an outline drawn by the person, not automatic roof detection, so it is only as good as
  * the picture and the corners they choose. The imagery is Esri World Imagery and may be older than the building.
  */
-export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse: (areaM2: number, where: [number, number]) => void }) {
+interface Props {
+  centre: [number, number];
+  /** The household's PIN code. The map opens on that PIN's own area, and moves when the PIN box changes. */
+  pincode?: string;
+  onUse: (areaM2: number, where: [number, number]) => void;
+  /** Called when someone finds a PIN code on the map, so the form's PIN box can follow. */
+  onPin?: (pincode: string) => void;
+}
+
+export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
+  // Start the connections to the picture and place-search services while the map code loads.
+  preconnect("https://server.arcgisonline.com");
+  preconnect("https://nominatim.openstreetmap.org");
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<LMap | null>(null);
   const lib = useRef<typeof import("leaflet") | null>(null);
@@ -25,6 +89,17 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
   const [note, setNote] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [used, setUsed] = useState(false);
+  const shownPin = useRef<string | null>(null);
+
+  /** Moves the map to a PIN code's own area. Leaves it alone while a roof is being drawn. */
+  async function showPin(pin: string) {
+    if (!isPin(pin) || pin === shownPin.current || !map.current || markers.current.length) return;
+    shownPin.current = pin;
+    const found = await findPlace(pin);
+    if (!found || !map.current || shownPin.current !== pin || markers.current.length) return;
+    map.current.setView(found.position, found.precision === "exact" ? 16 : 13);
+    setNote(found.precision === "exact" ? `Showing PIN ${pin}: ${found.label}. Zoom in to your roof and click its corners.` : `Showing the town for PIN ${pin}. Zoom in and find your house.`);
+  }
 
   function refresh() {
     const pts = markers.current.map((m) => m.getLatLng());
@@ -41,7 +116,7 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
         const L = (await import("leaflet")).default;
         if (cancelled || !el.current) return;
         const m = L.map(el.current, { scrollWheelZoom: false, maxZoom: 20 });
-        const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" });
+        const satellite = satelliteLayer(L as unknown as typeof import("leaflet"));
         const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 18, attribution: "© OpenStreetMap contributors" });
         satellite.addTo(m);
         L.control.layers({ Satellite: satellite, Streets: streets }, undefined, { position: "topright" }).addTo(m);
@@ -57,6 +132,7 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
         map.current = m;
         lib.current = L as unknown as typeof import("leaflet");
         setTimeout(() => m.invalidateSize(), 250);
+        if (pincode) void showPin(pincode);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -70,6 +146,11 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
     // The map is created once; its starting view comes from the first value of `centre`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The PIN box in the form moved: follow it.
+  useEffect(() => {
+    if (pincode) void showPin(pincode);
+  }, [pincode]);
 
   function undo() {
     const last = markers.current.pop();
@@ -87,9 +168,14 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
     e.preventDefault();
     if (!query.trim()) return;
     setNote("Searching…");
-    const found = await findPlace(query);
+    const q = query.trim();
+    const found = await findPlace(q);
     if (!found) return setNote("We could not find that place. Try a PIN code, or your area and city.");
-    map.current?.setView(found.position, found.precision === "exact" ? 17 : 13);
+    map.current?.setView(found.position, found.precision === "exact" ? (isPin(q) ? 16 : 17) : 13);
+    if (isPin(q)) {
+      shownPin.current = q;
+      onPin?.(q);
+    }
     setNote(found.precision === "exact" ? `Showing ${found.label}. Zoom in to your roof and click its corners.` : "Showing the city for that PIN. Zoom in and find your house.");
   }
 
@@ -102,7 +188,7 @@ export function RoofMeasure({ centre, onUse }: { centre: [number, number]; onUse
         setNote("Showing where you are. If this is your home, click the corners of your roof. A phone gives the most exact spot.");
       },
       () => setNote("Location was not shared. Search by PIN code or area instead."),
-      { enableHighAccuracy: true, timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   }
 

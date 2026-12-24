@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { More } from "@/components/ui/more";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
@@ -123,7 +124,7 @@ export function OfficialBill() {
   return (
     <div className="official-bill">
       <p className="muted" style={{ marginTop: 0 }}>
-        For Tamil Nadu homes. Get your bill <strong>from TNPDCL itself</strong>. We read the PDF that TNPDCL&apos;s website makes and check that it has not been changed, so nothing is typed in. It counts as the strongest bill proof on the leaderboard.
+        Get your bill <strong>straight from TNPDCL</strong>. Nothing is typed in, so it is the strongest proof.
       </p>
 
       {inApp ? (
@@ -187,9 +188,11 @@ export function OfficialBill() {
         </div>
       ) : null}
 
-      <p className="muted" style={{ fontSize: "12.5px", marginBottom: 0 }}>
-        <strong>Honest limit:</strong> TNPDCL Quickpay asks only for the connection number and a CAPTCHA, not an OTP, so a genuine bill does not prove you own the connection. Each connection&apos;s bill can be linked to one account only. We keep the numbers and a fingerprint of the file, never the PDF, your name or your address.
-      </p>
+      <More label="What we check, and the limits">
+        <p>We read the PDF TNPDCL&apos;s website makes and check it was not changed after.</p>
+        <p>TNPDCL Quickpay asks only for the connection number and a CAPTCHA, not an OTP, so a real bill does not prove you own the connection. Each connection&apos;s bill can be linked to one account only.</p>
+        <p>We keep the numbers and a fingerprint of the file, never the PDF, your name or your address.</p>
+      </More>
     </div>
   );
 }

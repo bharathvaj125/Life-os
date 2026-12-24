@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera, Clock, Gauge, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { More } from "@/components/ui/more";
 import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
 import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
@@ -131,9 +132,9 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
         </div>
       )}
 
-      <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-        Once a month is best (one a week at most). The reading can only go up, very large jumps are refused, and a photo that was already sent is refused. The photo is deleted as soon as it has been reviewed.
-      </p>
+      <More label="Rules">
+        <p>Once a month is best, once a week at most. The reading can only go up; big jumps and repeated photos are refused. The photo is deleted once it is reviewed.</p>
+      </More>
     </div>
   );
 }

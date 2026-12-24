@@ -14,6 +14,8 @@ import { LiveWeather } from "@/components/weather/live-weather";
 import { Card } from "@/components/ui/card";
 import { Stat } from "@/components/ui/field";
 import { ShareCard } from "@/components/dashboard/share-card";
+import { LiveHome, type HomeSpot, type SpotKind } from "@/components/home/live-home";
+import { bestCuts } from "@/lib/calculations/best-cuts";
 import { WhatIfCard } from "@/components/dashboard/what-if-card";
 import { CountUp } from "@/components/ui/count-up";
 import { Ring } from "@/components/ui/ring";
@@ -52,6 +54,13 @@ export default async function DashboardPage() {
   const dailyDone = dailyTasks.filter((t) => t.doneInWindow).length;
   const joinedGoal = progress.completions.some((c) => c.taskId === "join-challenge");
   const owned = user.equipment ? describeEquipment(user.equipment) : [];
+  // The home picture: each tappable part is one of this home's best cuts, biggest first.
+  const SPOT_OF: Record<string, SpotKind> = { "rooftop-solar": "roof", "ac-24": "ac", "bldc-fans": "fan", "solar-water-heater": "geyser", led: "light", standby: "tv", "e-scooter": "scooter", "bus-metro": "car", "induction-solar": "stove" };
+  const homeSpots: HomeSpot[] = latest
+    ? bestCuts({ equipment: user.equipment, roofAccess: user.roofAccess, householdSize: user.householdSize, monthlyKwh: latest.electricityKwh, lpgCylinders: latest.lpgCylinders, carKm: latest.carKm, bikeKm: latest.bikeKm })
+        .filter((c) => SPOT_OF[c.id])
+        .map((c) => ({ kind: SPOT_OF[c.id], title: c.title, kgMonth: c.kgPerYear / 12, inrMonth: c.inrPerYear / 12, href: c.id === "rooftop-solar" ? "/resources" : c.taskId ? `/actions#task-${c.taskId}` : "/footprint#best-cuts" }))
+    : [];
 
   return (
     <>
@@ -61,19 +70,16 @@ export default async function DashboardPage() {
           {greeting}, <em>{firstName}</em>
         </h1>
         <p className="intro" style={{ marginBottom: "14px" }}>
-          {latest ? `Here is your household's progress for ${formatPeriod(latest.period)}. Everything below is read live from your own data.` : "Record your first month's bill to see your baseline and reduction potential."}
+          {latest ? `Your home in ${formatPeriod(latest.period)}. Tap what glows.` : "Add your first bill to see your home's biggest cuts."}
         </p>
-        {owned.length ? (
-          <div className="badge-row" aria-label="Your equipment">
-            {owned.map((o) => (
-              <span key={o} className="chip">{o}</span>
-            ))}
-            <Link className="text-link" href="/profile" style={{ fontSize: "13px", marginLeft: "4px" }}>
-              Edit my home →
-            </Link>
-          </div>
-        ) : null}
       </div>
+
+      <LiveHome equipment={user.equipment ?? null} hour={Math.round(clock * 10) / 10} spots={homeSpots} />
+      {owned.length ? (
+        <p className="lh-edit muted" style={{ margin: "-12px 0 18px" }}>
+          {owned.join(" · ")} · <Link className="text-link" href="/profile">Edit my home</Link>
+        </p>
+      ) : null}
 
       {rewards.unscratched > 0 ? (
         <Link href="/rewards" className="reward-banner">
@@ -291,9 +297,7 @@ export default async function DashboardPage() {
               <p className="muted" style={{ fontSize: "13px", marginTop: "4px" }}>{progress.dailyGoal - progress.pointsToday > 0 ? `${progress.dailyGoal - progress.pointsToday} to reach today's goal` : `Goal reached${progress.pointsToday > progress.dailyGoal ? `, +${progress.pointsToday - progress.dailyGoal} bonus` : ""}. No limit, keep going.`}</p>
             </div>
           </div>
-          <p className="muted" style={{ fontSize: "13.5px", marginTop: "16px" }}>
-            Points prevent spam in two ways: each micro-action can be rewarded only once per day, week or lifetime, and unchecked tick-boxes count for much less on the leaderboards than photos and scanned bills. There is no daily limit.
-          </p>
+          <p className="muted" style={{ fontSize: "13.5px", marginTop: "16px" }}>Photos and bills count more than tick-boxes.</p>
           <div style={{ marginTop: "20px" }}>
             <Link className="button button-surya" href="/actions" style={{ width: "100%" }}>
               Complete Today&apos;s Actions <ArrowUpRight size={17} />

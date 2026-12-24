@@ -165,7 +165,7 @@ export function ShareCard(props: Props) {
         <canvas ref={canvas} width={W} height={H} aria-label={`Your LiFE-OS card: ${fmt(kgAvoided, 1)} kilograms of CO₂e avoided, ${fmt(points)} points and a ${streak} day streak`} role="img" />
         <div>
           <p className="muted" style={{ margin: "0 0 14px" }}>
-            A picture of your own numbers to post or send. It shows only your first name, and it is made on this device, so nothing is uploaded.
+            Your numbers as a picture to share. First name only, made on this phone.
           </p>
           <div className="toolbar">
             <button type="button" className="button button-surya" onClick={share}>

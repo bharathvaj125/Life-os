@@ -48,7 +48,7 @@ export function ScoreGuide() {
         </table>
 
         <p className="score-guide-note">
-          There is no separate multiplier for electricity, gas or vehicles. An action&apos;s points already reflect how much it saves, so the big ones (a 5-star appliance, solar panels, bulbs) are worth 40 and the small daily habits 10 to 25. The weight is about proof, not about the topic.
+          Points follow CO₂: 10 for every kg an action cuts, whatever the topic. The weight is only about proof.
         </p>
 
         {GROUPS.map((g) => {
@@ -82,7 +82,7 @@ export function ScoreGuide() {
         <div className="score-group">
           <h4>Savings on your bill <small>Footprint page</small></h4>
           <p className="score-guide-note">
-            When your units fall by 5% or more against last month, you earn 30 points (5 to 9%), 50 points (10 to 19%) or 70 points (20% or more). They count in full if the bill was scanned and only {pct(TYPED_BILL_WEIGHT)} if the numbers were typed in. A fall of more than 50% earns nothing, because it is more likely a typing mistake.
+            Units down 5% or more against last month: 10 points for every kg of CO₂ the fall cuts. In full if the bill was scanned, {pct(TYPED_BILL_WEIGHT)} if typed in. A fall of more than 50% earns nothing, as it is more likely a typing mistake.
           </p>
         </div>
       </div>

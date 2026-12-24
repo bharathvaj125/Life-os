@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Award, Gift, Leaf, ListOrdered, Lock, Percent, ShieldCheck, ShoppingBag, Ticket } from "lucide-react";
 import { ScratchDeck } from "@/components/rewards/scratch-card";
 import { Card } from "@/components/ui/card";
+import { More } from "@/components/ui/more";
 import { requireUser } from "@/lib/auth/session";
 import { PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
 import { PRIZES, VOUCHER_DAYS } from "@/lib/calculations/prizes";
@@ -24,9 +25,7 @@ export default async function RewardsPage() {
     <>
       <p className="eyebrow">Rewards</p>
       <h1>Green points for real carbon cuts</h1>
-      <p className="intro">
-        Every point follows CO₂: you earn 10 green points for each kg your home really cuts, from bills that show fewer units, and from changes an administrator checked on a photo (LED lights, a BLDC fan, a solar water heater, rooftop solar). Scratch cards add a little luck on top, and can hold real prizes: a free BLDC fan, a free LED tube light, ₹2,000 off a solar water heater or a free solar site survey. Tick-boxes alone earn nothing here.
-      </p>
+      <p className="intro">10 points for every kg of CO₂ your home really cuts. Scratch cards can hold real prizes.</p>
 
       <div className="green-wallet">
         <div className="green-total"><Leaf size={22} aria-hidden="true" /><b>{num(g.total)}</b><span>green points</span></div>
@@ -61,9 +60,9 @@ export default async function RewardsPage() {
             );
           })}
         </ul>
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-          Only the certificate can be claimed today. The other rewards need partners such as shops, TEDA-listed installers and Chennai Metro, so they are marked as a pilot. Your points are kept for when they open, and spending them never lowers your leaderboard place.
-        </p>
+        <More label="Why most say pilot">
+          <p>Only the certificate can be claimed today. The others need partners such as shops, TEDA-listed installers and Chennai Metro. Your points are kept for when they open, and spending them never lowers your place.</p>
+        </More>
       </Card>
 
       <Card title={rewards.unscratched ? `${rewards.unscratched} card${rewards.unscratched === 1 ? "" : "s"} to scratch` : "Your scratch cards"} className="card-accent-surya" icon={<Gift size={20} className="card-icon surya" style={{ margin: 0 }} />}>
@@ -98,7 +97,7 @@ export default async function RewardsPage() {
           </ul>
         )}
         <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-          To use a voucher, pick an approved vendor on the <Link className="text-link" href="/vendors">Vendors</Link> page who offers that service and show them the code. They check it in LiFE-OS and hand over the prize; each code works once, for {VOUCHER_DAYS} days. Afterwards, send a photo of the new fan, light or heater on the Actions page to earn its green points.
+          Show the code to an approved <Link className="text-link" href="/vendors">vendor</Link>. Each code works once, for {VOUCHER_DAYS} days.
         </p>
       </Card>
 
@@ -109,17 +108,18 @@ export default async function RewardsPage() {
             <li key={t.id}>
               <span>
                 {t.title}
-                {t.proof ? " (photo checked)" : t.cadence === "daily" ? " (each day)" : t.cadence === "weekly" ? " (each week)" : ""}
-                <br />
-                <small className="muted">{t.points ? t.assumption : "Helps the grid at peak time but does not cut CO₂, so it earns no points."}</small>
+                <small className="muted">{t.proof ? " · photo checked" : t.cadence === "daily" ? " · each day" : t.cadence === "weekly" ? " · each week" : ""}{t.points ? "" : " · helps the grid, no CO₂ cut"}</small>
               </span>
               <strong>{num(t.points)}</strong>
             </li>
           ))}
         </ul>
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-          Photo-checked changes count their first year&apos;s cut once. Ticked habits nobody can check count a quarter on the leaderboard (half once your bill is scanned). Only bills and photos count towards rewards. Scratch-card points are a small bonus and are not CO₂.
-        </p>
+        <More label="How each number is worked out">
+          <ul>
+            {TASKS.filter((t) => t.points > 0).map((t) => <li key={t.id}><strong>{t.title}:</strong> {t.assumption}</li>)}
+          </ul>
+          <p>Photo-checked changes count their first year&apos;s cut once. Ticked habits count a quarter on the leaderboard (half once your bill is scanned). Only bills and photos count towards rewards. Scratch-card points are a bonus, not CO₂.</p>
+        </More>
       </Card>
 
       <div className="split">
@@ -145,7 +145,7 @@ export default async function RewardsPage() {
             </div>
           ) : null}
           <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-            A sponsor (a vendor, a manufacturer or a CSR fund) pays for each prize, so each one has a monthly stock. When a prize has no sponsor or runs out, the card gives {PRIZE_FALLBACK_POINTS} points instead. Nothing on this page is cash.
+            Sponsors pay for prizes. No sponsor or none left: the card gives {PRIZE_FALLBACK_POINTS} points. Never cash.
           </p>
         </Card>
 
@@ -156,7 +156,7 @@ export default async function RewardsPage() {
             ))}
           </ul>
           <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px", display: "flex", gap: "6px" }}>
-            <ShieldCheck size={14} aria-hidden="true" style={{ flex: "none", marginTop: "2px" }} /> * Prizes come only on cards earned by a checked carbon cut: a bill with fewer units, or an approved photo or odometer reading. The server decides what a card holds at the moment you scratch it, so the app cannot be tricked into a better prize.
+            <ShieldCheck size={14} aria-hidden="true" style={{ flex: "none", marginTop: "2px" }} /> * Only on cards from a checked cut. The server picks the prize when you scratch, so it cannot be gamed.
           </p>
         </Card>
       </div>

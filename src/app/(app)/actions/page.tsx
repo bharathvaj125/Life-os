@@ -4,6 +4,7 @@ import { NudgeList } from "@/components/actions/nudge-list";
 import { ProofUpload } from "@/components/actions/proof-upload";
 import { LiveWeatherNudges } from "@/components/weather/live-weather";
 import { Card } from "@/components/ui/card";
+import { More } from "@/components/ui/more";
 import { GameDeck } from "@/components/gamification/game-deck";
 import { Stat } from "@/components/ui/field";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
@@ -47,7 +48,7 @@ export default async function ActionsPage() {
       <p className="eyebrow">Nudges & micro-tasks</p>
       <h1>Actionable Everyday Habits</h1>
       <p className="intro">
-        Nudges are automatically triggered by your household consumption patterns and the active time of day. Log each completed action to claim points towards community goals.
+        Picked for your home and the time of day. Do one, tick it, earn points.
       </p>
 
       <GameDeck
@@ -83,7 +84,7 @@ export default async function ActionsPage() {
             Action Catalog
           </h2>
           <p className="muted" style={{ margin: "4px 0 0" }}>
-            Ticked actions are self-reported, so each can be rewarded only once per day, week or lifetime. Savings that show up on your bills earn a bigger bonus on the Footprint page.
+            Each counts once a day, week or ever. Real bill savings earn more.
           </p>
         </div>
         <div style={{ display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "12.5px", color: "var(--muted-text)" }}>
@@ -105,9 +106,7 @@ export default async function ActionsPage() {
                 {t.proof ? <span className="chip">Photo proof</span> : null}
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
-              <p className="muted" style={{ fontSize: "12.5px", marginTop: "8px" }}>
-                <strong>Impact Model:</strong> {t.assumption}
-              </p>
+              <More label="How we count it"><p>{t.assumption}</p></More>
               <TaskControl task={t} />
             </Card>
           ))}
@@ -128,9 +127,7 @@ export default async function ActionsPage() {
                 {t.proof ? <span className="chip">Photo proof</span> : null}
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
-              <p className="muted" style={{ fontSize: "12.5px", marginTop: "8px" }}>
-                <strong>Impact Model:</strong> {t.assumption}
-              </p>
+              <More label="How we count it"><p>{t.assumption}</p></More>
               <TaskControl task={t} />
             </Card>
           ))}

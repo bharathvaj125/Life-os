@@ -3,6 +3,7 @@ import { Target } from "lucide-react";
 import { GoalCard } from "@/components/goals/goal-card";
 import { GoalForm } from "@/components/goals/goal-form";
 import { Card } from "@/components/ui/card";
+import { More } from "@/components/ui/more";
 import { requireUser } from "@/lib/auth/session";
 import { MAX_ACTIVE_GOALS } from "@/lib/calculations/goal-kinds";
 import { getGoalsView } from "@/services/goals";
@@ -19,7 +20,7 @@ export default async function GoalsPage() {
         <p className="eyebrow">My goals</p>
         <h1>Set a goal. <em>We help you reach it.</em></h1>
         <p className="intro">
-          Pick a target that matters to your home: fewer units, a lower bill, less CO₂, a habit, a higher Green Rating or rooftop solar. Progress is read from your own bills and actions, never typed in, and each goal gets steps worked out for your home.
+          Pick a target. We track it from your bills and actions, and give you the steps.
         </p>
       </div>
 
@@ -55,14 +56,14 @@ export default async function GoalsPage() {
         </>
       ) : null}
 
-      <Card title="How we help you get there">
-        <ul className="goal-help">
-          <li><strong>Steps sized for your home.</strong> Each step shows how many units, rupees or kg of CO₂ it cuts, worked out from your own bill and appliances.</li>
-          <li><strong>Honest progress.</strong> Unit, bill and CO₂ goals move only when a new month&apos;s bill is added. Habit goals count the days you actually ticked.</li>
-          <li><strong>On track or behind.</strong> We compare how far you have come with how much time has passed, and tell you the pace you need.</li>
-          <li><strong>Goals and rating together.</strong> Every action that moves a goal also scores in this week&apos;s round, so reaching goals lifts your Green Rating.</li>
+      <More label="How we help you get there">
+        <ul>
+          <li><strong>Steps for your home:</strong> each shows the units, rupees or kg of CO₂ it cuts, from your own bill and appliances.</li>
+          <li><strong>Honest progress:</strong> unit, bill and CO₂ goals move only when a new bill is added. Habits count the days you ticked.</li>
+          <li><strong>On track or behind:</strong> progress against time passed, with the pace you need.</li>
+          <li><strong>Goals lift your rating:</strong> every action that moves a goal also scores in this week&apos;s round.</li>
         </ul>
-      </Card>
+      </More>
     </>
   );
 }

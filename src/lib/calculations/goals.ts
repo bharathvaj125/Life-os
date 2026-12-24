@@ -165,7 +165,7 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
           pct,
           state: current === null ? "waiting" : timeState(goal, ctx, pct),
           pace: gap > 0 ? `Cut about ${gap} units a month, which is about ${Math.max(0.1, Math.round((gap / 30) * 10) / 10)} a day.` : null,
-          steps: picks.map((c) => ({ title: c.title, detail: `About ${Math.round(c.kgPerYear / G / 12)} units a month less${c.inrPerYear > 0 ? ` and ${inr(c.inrPerYear / 12)} off a month's bill` : ""}. ${c.how}`, href: hrefFor(c) })),
+          steps: picks.map((c) => ({ title: c.title, detail: `About ${Math.round(c.kgPerYear / G / 12)} units a month less${c.inrPerYear > 0 ? ` and ${inr(c.inrPerYear / 12)} off a month's bill` : ""}.`, href: hrefFor(c) })),
           stepsNote: gap > 0 && picks.length ? (covers >= gap ? `Together these cut about ${covers} units a month, enough to reach your goal.` : `Together these cut about ${covers} units a month, ${clampPct((covers / gap) * 100)}% of the gap.`) : null,
           reached: current !== null && current <= goal.target,
         });
@@ -183,7 +183,7 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
           pct,
           state: current === null ? "waiting" : timeState(goal, ctx, pct),
           pace: kwhNow > units ? `Bring your units down from ${kwhNow} to ${units} a month. On the TNPDCL slabs the last units cost the most, so the first cuts save the most.` : null,
-          steps: picks.map((c) => ({ title: c.title, detail: `Saves about ${inr(c.inrPerYear / 12)} a month. ${c.how}`, href: hrefFor(c) })),
+          steps: picks.map((c) => ({ title: c.title, detail: `Saves about ${inr(c.inrPerYear / 12)} a month.`, href: hrefFor(c) })),
           stepsNote: gapInr > 0 && picks.length ? (saves >= gapInr ? `Together these save about ${inr(saves)} a month, enough to reach your goal.` : `Together these save about ${inr(saves)} a month, ${clampPct((saves / gapInr) * 100)}% of the gap.`) : null,
           reached: current !== null && current <= goal.target,
         });
@@ -202,7 +202,7 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
         pct,
         state: current === null ? "waiting" : timeState(goal, ctx, pct),
         pace: gapKg > 0 ? `Cut about ${gapKg} kg of CO₂ a month.` : null,
-        steps: picks.map((c) => ({ title: c.title, detail: `About ${Math.round(c.kgPerYear / 12)} kg CO₂ a month less. ${c.how}`, href: hrefFor(c) })),
+        steps: picks.map((c) => ({ title: c.title, detail: `About ${Math.round(c.kgPerYear / 12)} kg CO₂ a month less.`, href: hrefFor(c) })),
         stepsNote: gapKg > 0 && picks.length ? (covers >= gapKg ? `Together these cut about ${covers} kg a month, enough to reach your goal.` : `Together these cut about ${covers} kg a month, ${clampPct((covers / gapKg) * 100)}% of the gap.`) : null,
         reached: current !== null && targetKg !== null && current <= targetKg,
       });
@@ -260,8 +260,8 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
         { title: r.liveScore > 0 ? `This week's round: ${r.liveScore} points so far` : "This week's round: you have not scored yet", detail: r.liveRank ? `You are #${r.liveRank} of ${r.liveOf}${r.projected !== null ? `, which would move your rating ${r.projected >= 0 ? "+" : ""}${r.projected}` : ""}. The round ends on Sunday night.` : "One action this week puts you in the round. Finishing above households rated higher than you moves you up the most.", href: "/community" },
       ];
       if (photo) steps.push({ title: `Checked actions count in full: ${photo.title}`, detail: `A photo an administrator approves counts 100% in the round; a tick-box counts ${ctx.billScanned ? "50%" : "25%"}. This one is worth ${photo.points} points.`, href: `/actions#task-${photo.id}` });
-      if (!ctx.billScanned) steps.push({ title: "Scan your electricity bill", detail: "Once a bill is scanned, your daily tick-box habits count for half instead of a quarter in every round.", href: "/footprint" });
-      else steps.push({ title: "Play every week", detail: "A week off does not lower your rating, but every round you play is a chance to climb.", href: "/actions" });
+      if (!ctx.billScanned) steps.push({ title: "Scan your electricity bill", detail: "Then your tick-box habits count half, not a quarter.", href: "/footprint" });
+      else steps.push({ title: "Play every week", detail: "Every round you play is a chance to climb.", href: "/actions" });
       return finish({
         now: `${r.rating}${r.rounds ? ` after ${r.rounds} round${r.rounds === 1 ? "" : "s"}` : " (unrated: play a round first)"}`,
         aim: `A Green Rating of ${goal.target}`,
@@ -279,9 +279,9 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
       const quote = ctx.quotes > 0;
       const installed = doneOnce(ctx, "solar-installed") || !!ctx.equipment?.rooftopSolar;
       const steps: GoalStep[] = [
-        { title: "Check your roof and your subsidy", detail: "Draw your roof on the map. The Solar page works out the size, the cost after subsidy and the payback for your PIN.", href: "/resources", done: estimate || installed },
-        { title: "Ask installers for a price", detail: "Send one request and compare the replies in Quotes. Check that the installer is on the official list before you pay.", href: "/vendors", done: quote || installed },
-        { title: "Get it installed and send a photo", detail: "A photo of the panels or the inverter. Once an administrator approves it, it counts in full in that week's round.", href: "/actions#task-solar-installed", done: installed },
+        { title: "Check your roof and your subsidy", detail: "Draw it on the map: size, cost after subsidy, payback.", href: "/resources", done: estimate || installed },
+        { title: "Ask installers for a price", detail: "One request, compare the replies. Pick a listed installer.", href: "/vendors", done: quote || installed },
+        { title: "Get it installed and send a photo", detail: "Panels or inverter. Counts in full once approved.", href: "/actions#task-solar-installed", done: installed },
       ];
       const done = steps.filter((s) => s.done).length;
       return finish({

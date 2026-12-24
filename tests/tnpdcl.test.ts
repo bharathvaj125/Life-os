@@ -127,11 +127,20 @@ describe("PDF file checks", () => {
     expect(checkPdfIntegrity(facts({ producer: "Some PDF Editor" }), { provenance: "file-upload", now: NOW }).checks.find((c) => c.id === "producer")?.ok).toBe(false);
   });
 
-  it("fails an in-app download that is not fresh, and when the printed day differs from the file's day", () => {
-    const later = new Date("2026-12-22T08:45:00Z");
-    expect(checkPdfIntegrity(facts(), { provenance: "app-download", now: later }).checks.find((c) => c.id === "fresh")?.ok).toBe(false);
+  it("keeps an in-app download that is not fresh (checked like an upload), and allows one day between printed and file dates", () => {
+    const later = new Date("2026-12-24T18:00:00Z");
+    const stale = checkPdfIntegrity(facts(), { provenance: "app-download", now: later });
+    expect(stale.fresh).toBe(false);
+    expect(stale.ok).toBe(true);
+    expect(checkPdfIntegrity(facts(), { provenance: "app-download", now: NOW }).fresh).toBe(true);
     expect(checkPdfIntegrity(facts(), { provenance: "file-upload", now: later }).checks.find((c) => c.id === "fresh")).toBeUndefined();
-    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-20", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(false);
+    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-20", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(true);
+    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-18", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(false);
+  });
+
+  it("reads a PDF date without a time zone as India time", () => {
+    expect(parsePdfDate("D:20261221140840")?.toISOString()).toBe("2026-12-21T08:38:40.000Z");
+    expect(parsePdfDate("D:20261221140840+05'30'")?.toISOString()).toBe("2026-12-21T08:38:40.000Z");
   });
 });
 

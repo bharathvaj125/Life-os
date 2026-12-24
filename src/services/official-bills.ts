@@ -96,6 +96,13 @@ export async function saveOfficialBill(user: User, input: { bytes: Uint8Array; p
   const parsed = parseTnpdclText(text);
   const check = checkTnpdclBill(parsed, now);
   const integrity = checkPdfIntegrity(facts, { provenance, generatedOn: parsed.bill.generatedOn, now });
+  if (provenance === "app-download" && !integrity.fresh) {
+    // A real TNPDCL file, just not one made this minute (a stored e-invoice, or a bill saved earlier). It is kept,
+    // and recorded as an uploaded file, so it never counts as the stronger "fresh download" proof.
+    provenance = "file-upload";
+    const made = integrity.createdAt ? integrity.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : null;
+    notes.push(made ? `TNPDCL gave a copy made on ${made}, not a new one, so it is checked like an uploaded bill.` : "This copy has no creation time, so it is checked like an uploaded bill.");
+  }
   notes.push(...check.notes);
   if (provenance === "file-upload" && integrity.ageMinutes !== undefined && integrity.ageMinutes > 24 * 60) {
     notes.push(`This PDF was made ${Math.round(integrity.ageMinutes / 1440)} days ago. A fresh download from TNPDCL is the strongest proof.`);

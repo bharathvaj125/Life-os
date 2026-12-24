@@ -170,7 +170,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
         <button type="button" role="tab" aria-selected={view === "districts"} className={view === "districts" ? "on" : ""} onClick={() => setView("districts")}><Trophy size={14} aria-hidden="true" /> Districts</button>
       </div>
       <p className="lb-how">
-        <strong>How the boards work.</strong> The rating board works like LeetCode: everyone starts at 1500, each week is a round, and your place in the round moves your rating up or down. In a round, points that an administrator approved from a photo, that the app saw happen, or that come from a scanned bill count in full; tick-box habits nobody can check count for a quarter, or half once your bill is scanned. So proof beats promises. The carbon board compares each home with its own start, as a share, so a small flat can beat a big house.
+        <strong>Proof beats promises.</strong> Checked actions count in full, tick-boxes a quarter. The carbon board compares each home with its own start, so a small flat can beat a big house.
       </p>
       <ScoreGuide />
 

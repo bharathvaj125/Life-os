@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, FileText, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { More } from "@/components/ui/more";
 import { Field, FormError } from "@/components/ui/field";
 import { parseBillText } from "@/lib/bills/parse";
 import { readBillFile, type ReadProgress } from "@/lib/bills/read-file";
@@ -135,11 +136,12 @@ export function BillScanner() {
   return (
     <div style={{ display: "grid", gap: "16px" }}>
       <p style={{ margin: 0 }}>
-        Take a photo or choose a PDF of your electricity bill. We read it <strong>on your device</strong>, so the picture is never uploaded. A scanned bill earns a badge because its meter readings have to add up to the units.
+        Photo or PDF of any bill. Read <strong>on your device</strong>, never uploaded.
       </p>
-      <p className="callout" style={{ margin: 0, fontSize: "13.5px" }}>
-        <strong>Honest limit:</strong> a photo or typed numbers can be faked, and today we only check that the readings add up and that no one else used the same bill. <strong>Next step:</strong> check the bill&apos;s reference number and consumer number against your electricity company&apos;s own records, which a photo cannot fake. Until then, scanned bills count more on the leaderboard than typed numbers, but they are not treated as proof.
-      </p>
+      <More label="What we check, and the limits">
+        <p>The meter readings must add up to the units, and no one else may have used the same bill.</p>
+        <p>A photo or typed numbers can still be faked, so a scanned bill counts more than typed numbers but less than an official TNPDCL bill.</p>
+      </More>
 
       {!form && !saved ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>

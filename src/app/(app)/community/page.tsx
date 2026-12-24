@@ -24,7 +24,7 @@ export default async function CommunityPage() {
           <p className="eyebrow">Community & leaderboards</p>
           <h1>Community Action Across Tamil Nadu</h1>
           <p className="intro" style={{ marginBottom: "16px" }}>
-            Collective sustainability goals for your neighborhood and district. Individual mindful habits combine into measurable megawatt-hours saved and tons of carbon avoided.
+            Small home habits, added up across your district.
           </p>
         </div>
       </div>
@@ -80,9 +80,7 @@ export default async function CommunityPage() {
               <span>Green Rating & District Leaderboards</span>
               <TermHelp termKey="rating" />
             </h2>
-            <p className="muted" style={{ margin: "4px 0 0" }}>
-              Weekly rounds, a rating that moves like LeetCode&apos;s, and a board for every district. Evidence counts for more than promises.
-            </p>
+            <p className="muted" style={{ margin: "4px 0 0" }}>Weekly rounds, a rating like LeetCode&apos;s. Proof counts more than promises.</p>
           </div>
         </div>
       </div>
@@ -156,7 +154,7 @@ export default async function CommunityPage() {
       {view.includesDemo ? (
         <div style={{ padding: "14px 18px", background: "var(--sand-50)", border: "1px solid var(--sand-200)", borderRadius: "12px", marginTop: "16px" }}>
           <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>
-            ℹ️ Participants marked <em>(demo)</em> are simulated neighborhood households to demonstrate district and verification aggregation prior to state-wide deployment.
+            Names marked <em>(demo)</em> are sample households.
           </p>
         </div>
       ) : null}

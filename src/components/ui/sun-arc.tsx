@@ -10,7 +10,8 @@ const R = 220;
 /** A point on the arc at a given hour. */
 function at(hour: number, radius = R): [number, number] {
   const a = arcAngle(hour);
-  return [CX - radius * Math.cos(a), CY - radius * Math.sin(a)];
+  // Rounded so the server and the browser print the same numbers (no hydration warning).
+  return [Math.round((CX - radius * Math.cos(a)) * 100) / 100, Math.round((CY - radius * Math.sin(a)) * 100) / 100];
 }
 
 /** An SVG path along the arc between two hours. */

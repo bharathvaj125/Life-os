@@ -4,6 +4,7 @@ import { ExternalLink, FileText, Sun } from "lucide-react";
 import { SolarScene } from "@/components/brand/solar-scene";
 import { SolarCalculator } from "@/components/solar/solar-calculator";
 import { Card } from "@/components/ui/card";
+import { More } from "@/components/ui/more";
 import { DEFAULT_PLACE, placeForPincode } from "@/lib/weather/places";
 import { requireUser } from "@/lib/auth/session";
 import { RESOURCES } from "@/features/solar/resources";
@@ -25,7 +26,7 @@ export default async function ResourcesPage() {
       <h1>From Intent to Rooftop</h1>
       <SolarScene compact />
       <p className="intro">
-        See what rooftop solar would really do for your Tamil Nadu home: measured on your own roof, with the sunshine record for that spot, your TNPDCL slabs and free units, and both the central and state subsidy.
+        Draw your roof. See the size, the subsidy and when it pays back.
       </p>
 
       <Card
@@ -34,9 +35,10 @@ export default async function ResourcesPage() {
         icon={<Sun size={22} className="card-icon surya" style={{ margin: 0 }} />}
       >
         <div style={{ marginBottom: "18px" }}>
-          <p style={{ margin: 0, color: "var(--muted-text)" }}>
-            Recommends the size that pays back fastest, not just the biggest that fits. Yield is from PVGIS (European Commission), bills from the TNERC 2025 tariff order. These are planning estimates; confirm subsidy amounts on the national portal and with TNPDCL before you apply.
-          </p>
+          <p style={{ margin: 0, color: "var(--muted-text)" }}>The size that pays back fastest, not the biggest that fits.</p>
+          <More label="Where the numbers come from">
+            <p>Sunshine from PVGIS (European Commission), bills from the TNERC 2025 tariff order. These are planning estimates: confirm the subsidy on the national portal and with TNPDCL before you apply.</p>
+          </More>
         </div>
         {user.equipment?.rooftopSolar ? (
           <div className="callout" style={{ marginBottom: "18px" }}>
@@ -82,13 +84,13 @@ export default async function ResourcesPage() {
         </Card>
         <Card title="3. Empanelled Installer" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>03</span>}>
           <p style={{ fontSize: "14px" }}>
-            Select an authorized vendor from the portal roster. The installer performs a physical survey covering shade, orientation, and structural integrity.{" "}
+            Pick a listed vendor. They check shade, direction and the roof.{" "}
             <Link className="text-link" href="/vendors">Browse the vendor directory</Link>.
           </p>
         </Card>
         <Card title="4. Inspection & DBT Subsidy" icon={<span className="chip surya" style={{ fontSize: "14px", fontWeight: 800 }}>04</span>}>
           <p style={{ fontSize: "14px" }}>
-            TNPDCL inspects the plant, fits a two-way net meter and issues a commissioning certificate. The central subsidy, and the state top-up where it applies, are paid straight to your bank.
+            TNPDCL inspects and fits a net meter. The subsidy goes straight to your bank.
           </p>
         </Card>
       </div>

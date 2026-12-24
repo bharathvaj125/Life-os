@@ -538,9 +538,7 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
       <details className="plan-settings">
         <summary>Your tariff and meter (Tamil Nadu defaults, change anything)</summary>
         <div className="plan-settings-body">
-          <p className="muted">
-            Slab rates are the TNPDCL domestic (LT I-A) energy charges per month from TNERC Tariff Order No. 6 of 2025. Tamil Nadu domestic bills have no fuel adjustment and no fixed charge today. Check your own bill and edit anything that does not match.
-          </p>
+          <p className="muted">TNPDCL domestic (LT I-A) rates, TNERC Tariff Order No. 6 of 2025. Edit anything that differs from your bill.</p>
           <div className="plan-edit-grid">
             <NumberInput label="Units you use a month" value={units} min={10} max={3000} suffix="units" onChange={setUnits} />
             {TN_TARIFF.slabs.map((sl, i) => {
@@ -562,7 +560,7 @@ export function DayPlanner({ fromProfile, defaultUnits }: Props) {
         </div>
       </details>
       <p className="muted plan-fine">
-        The hourly carbon curve is an illustrative model of a solar-heavy grid (midday lowest, evening peak highest), not live grid data. Carbon figures use the national average of 0.71 kg per unit scaled by that curve. Rupee costs use the slab rates above on top of your own units.
+        The hourly carbon curve is a model of a solar-heavy grid, not live data: 0.71 kg per unit, scaled by hour.
       </p>
     </div>
   );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { FootprintForm } from "@/components/forms/footprint-form";
 import { Card } from "@/components/ui/card";
+import { More } from "@/components/ui/more";
 import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 import { requireUser } from "@/lib/auth/session";
 import { formatPeriod, istPeriod } from "@/lib/dates";
@@ -19,7 +20,7 @@ import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/bes
 import { inr } from "@/lib/format";
 import { AiCoach } from "@/components/footprint/ai-coach";
 import { aiEnabled } from "@/services/ai";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, BookOpen, Gauge, Landmark, Leaf, ScanLine, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, Gauge, Landmark, Leaf, ScanLine, Sparkles, TrendingDown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
@@ -51,9 +52,7 @@ export default async function FootprintPage() {
     <>
       <p className="eyebrow">Footprint tracker</p>
       <h1>Your Carbon Baseline & History</h1>
-      <p className="intro">
-        Your first month forms your baseline. As you adopt energy-saving habits and log each new bill, see your trajectory in kilograms of CO₂ equivalent. If your units fall by 5% or more against last month, you earn a bill savings bonus.
-      </p>
+      <p className="intro">Add each month&apos;s bill. Watch your CO₂ fall. Cut units by 5% or more and you earn a bonus.</p>
 
       {sinceBaseline !== null ? (
         <div
@@ -82,8 +81,7 @@ export default async function FootprintPage() {
         {latest ? (
           <>
             <p className="muted" style={{ margin: "0 0 12px" }}>
-              Worked out from your own units, vehicles and appliances, biggest first. Together these could cut up to about <strong>{num(cutTotal)} kg of CO₂ a year</strong> (some overlap, so the real total is a little lower)
-              {latest.totalKg ? `, against ${num(Math.round(latest.totalKg * 12))} kg a year now` : ""}. Checked changes earn 10 green points per kg of CO₂ they cut.
+              For your home, biggest first. Up to <strong>{num(cutTotal)} kg of CO₂ a year</strong>{latest.totalKg ? ` of your ${num(Math.round(latest.totalKg * 12))} kg` : ""}.
             </p>
             <ol className="cuts">
               {cuts.map((c) => (
@@ -91,7 +89,7 @@ export default async function FootprintPage() {
                   <div className="cut-main">
                     <strong>{c.title}</strong>
                     <p>{c.how}</p>
-                    <small>{c.assumption}{c.upfrontInr ? ` Costs about ${inr(c.upfrontInr.low)}–${inr(c.upfrontInr.high)}.` : " Free."}</small>
+                    <small>{c.upfrontInr ? `Costs about ${inr(c.upfrontInr.low)}–${inr(c.upfrontInr.high)}` : "Free"}</small>
                   </div>
                   <div className="cut-side">
                     <b>−{num(c.kgPerYear)} kg</b>
@@ -101,9 +99,13 @@ export default async function FootprintPage() {
                 </li>
               ))}
             </ol>
-            <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-              Why no induction stove on this list? On today&apos;s grid a cylinder&apos;s worth of induction cooking makes about {INDUCTION_GRID_KG_PER_CYLINDER} kg of CO₂ against 42 kg from the LPG, so it only helps with your own solar.
-            </p>
+            <More label="How these are worked out">
+              <ul>
+                {cuts.map((c) => <li key={c.id}><strong>{c.title}:</strong> {c.assumption}</li>)}
+              </ul>
+              <p>The cuts overlap a little, so the real total is a bit lower. Checked changes earn 10 green points per kg of CO₂ they cut.</p>
+              <p>No induction stove here: on today&apos;s grid a cylinder&apos;s worth of induction cooking makes about {INDUCTION_GRID_KG_PER_CYLINDER} kg of CO₂ against 42 kg from LPG, so it only helps with your own solar.</p>
+            </More>
           </>
         ) : (
           <p className="muted" style={{ margin: 0 }}>Add your first month below and this shows the changes that would cut the most CO₂ for your home.</p>
@@ -131,9 +133,7 @@ export default async function FootprintPage() {
       <div className="split">
         <Card title="Emissions Trajectory" className="card-accent-green" icon={<BarChart3 size={20} className="card-icon" style={{ margin: 0 }} />}>
           <ImpactChart data={snapshots.map((s) => ({ label: formatPeriod(s.period), kgCO2e: s.totalKg }))} />
-          <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>
-            Monthly data stored securely with user isolation. Grid emissions calculated using {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂/kWh ({EMISSION_FACTORS.version}).
-          </p>
+          <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>Grid: {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per unit ({EMISSION_FACTORS.version}).</p>
         </Card>
 
         <Card title="Add / Update Monthly Entry" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
@@ -199,11 +199,9 @@ export default async function FootprintPage() {
         </div>
       </Card>
 
-      <Card title="Calculation Methodology & Transparency" icon={<BookOpen size={20} className="card-icon" style={{ margin: 0 }} />}>
-        <p>
-          Mission LiFE prioritizes verifiable data over arbitrary numbers. Total carbon emissions are calculated by applying published official emissions factors to your activity inputs:
-        </p>
-        <ul className="notes">
+      <More label="How your CO₂ is calculated">
+        <p>Official emission factors applied to what you enter:</p>
+        <ul>
           <li>
             <strong>Grid Electricity:</strong> {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per kWh the national grid average from the Central Electricity Authority (CEA) CO₂ Baseline Database, FY 2024-25 ({EMISSION_FACTORS.version}). (1 t CO₂/MWh = 1 kg CO₂/kWh).
           </li>
@@ -217,7 +215,7 @@ export default async function FootprintPage() {
             <strong>Reproducibility:</strong> Every recorded snapshot stores the active factor version ({EMISSION_FACTORS.version}) so previous historical calculations remain immutable and reproducible.
           </li>
         </ul>
-      </Card>
+      </More>
     </>
   );
 }

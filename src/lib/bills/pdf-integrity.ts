@@ -32,6 +32,8 @@ export interface IntegrityResult {
   createdAt?: Date;
   /** Minutes between the PDF being made and the upload. */
   ageMinutes?: number;
+  /** For an in-app download: whether TNPDCL made the file just now. A stored or older copy is still a real bill. */
+  fresh?: boolean;
 }
 
 /** A download from inside the app must reach us within this many minutes of TNPDCL making the PDF. */
@@ -40,14 +42,18 @@ export const APP_DOWNLOAD_MAX_AGE_MINUTES = 30;
 const CLOCK_SKEW_MINUTES = 5;
 export const MAX_PDF_BYTES = 2 * 1024 * 1024;
 
-/** Parses a PDF date ("D:YYYYMMDDHHmmSS+05'30'") into a Date, or undefined when it is malformed. */
+/**
+ * Parses a PDF date ("D:YYYYMMDDHHmmSS+05'30'") into a Date, or undefined when it is malformed. A date written
+ * without a time zone is read as India time: TNPDCL's servers are in India.
+ */
 export function parsePdfDate(raw: string | undefined): Date | undefined {
   if (!raw) return undefined;
   const m = /^D:(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:([+\-Z])(\d{2})?'?(\d{2})?'?)?/.exec(raw.trim());
   if (!m) return undefined;
   const [, y, mo, d, h, mi, s, sign, oh, om] = m;
   let ms = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s));
-  if (sign === "+" || sign === "-") {
+  if (!sign) ms -= 330 * 60000;
+  else if (sign === "+" || sign === "-") {
     const offset = (Number(oh ?? 0) * 60 + Number(om ?? 0)) * 60000;
     ms += sign === "+" ? -offset : offset;
   }
@@ -84,18 +90,23 @@ export function checkPdfIntegrity(facts: PdfFacts, opts: { provenance: Provenanc
   checks.push({ id: "unchanged", label: "Not modified after it was made", ok: unchanged, detail: !created ? "The file has no creation date." : unchanged ? undefined : "The modified date is different from the creation date." });
 
   if (opts.generatedOn) {
-    const sameDay = !!created && istDay(created) === opts.generatedOn;
-    checks.push({ id: "made-on", label: "Bill text and file agree on the day it was made", ok: sameDay, detail: sameDay ? undefined : "The date printed in the bill and the file's own date are different." });
+    // TNPDCL can print the previous day's date on a bill made just after midnight, so one day either way is allowed.
+    const gap = created ? Math.abs(Date.parse(istDay(created)) - Date.parse(opts.generatedOn)) / 86400000 : Infinity;
+    const close = gap <= 1;
+    checks.push({ id: "made-on", label: "Bill text and file agree on the day it was made", ok: close, detail: close ? undefined : "The date printed in the bill and the file's own date are more than a day apart." });
   }
 
   let ageMinutes: number | undefined;
   if (created) ageMinutes = Math.round((now.getTime() - created.getTime()) / 60000);
+  // Freshness is a bonus, not a pass mark: TNPDCL's e-invoice page hands out a stored copy, and a bill saved
+  // earlier is just as real. A copy that is not fresh is checked like an uploaded file (see official-bills.ts).
+  let fresh: boolean | undefined;
   if (opts.provenance === "app-download") {
-    const fresh = ageMinutes !== undefined && ageMinutes >= -CLOCK_SKEW_MINUTES && ageMinutes <= APP_DOWNLOAD_MAX_AGE_MINUTES;
-    checks.push({ id: "fresh", label: "Downloaded from TNPDCL just now", ok: fresh, detail: fresh ? undefined : `The file was made ${ageMinutes ?? "an unknown number of"} minutes ago. A fresh download should arrive within ${APP_DOWNLOAD_MAX_AGE_MINUTES} minutes.` });
+    fresh = ageMinutes !== undefined && ageMinutes >= -CLOCK_SKEW_MINUTES && ageMinutes <= APP_DOWNLOAD_MAX_AGE_MINUTES;
+    if (fresh) checks.push({ id: "fresh", label: "Downloaded from TNPDCL just now", ok: true });
   }
 
   checks.push({ id: "pages", label: "One bill, one or two pages", ok: facts.numPages >= 1 && facts.numPages <= 2 });
 
-  return { ok: checks.every((c) => c.ok), checks, createdAt: created, ageMinutes };
+  return { ok: checks.every((c) => c.ok), checks, createdAt: created, ageMinutes, fresh };
 }

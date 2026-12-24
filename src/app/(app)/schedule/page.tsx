@@ -24,7 +24,7 @@ export default async function SchedulePage() {
           <p className="eyebrow">Cleanest hour</p>
           <h1>When You Run It Matters as Much as How Much You Use</h1>
           <p className="intro" style={{ marginBottom: "16px" }}>
-            The grid&apos;s carbon intensity changes through the day. In our illustrative hourly model, power at midday is about {cleaner}% lower in carbon than at the 6–10 PM evening peak.
+            Midday power is about {cleaner}% cleaner than the 6–10 PM peak. Move heavy jobs there.
           </p>
         </div>
       </div>
@@ -51,7 +51,7 @@ export default async function SchedulePage() {
         <article className="why why-solar">
           <Sun size={22} aria-hidden="true" />
           <h3>Solar surge · 10 AM to 3 PM</h3>
-          <p>Rooftop and utility solar feed the grid, so each unit carries about {cleaner}% less carbon than in the evening peak, in our illustrative model.</p>
+          <p>Solar feeds the grid: about {cleaner}% less carbon per unit than the evening peak.</p>
           <p className="why-do">Run the washing machine, pump, geyser timer and EV charger here.</p>
         </article>
         <article className="why why-peak">

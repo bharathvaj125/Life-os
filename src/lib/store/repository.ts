@@ -1,4 +1,4 @@
-import type { CampusEvent, CampusLog, CampusLogStatus, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
+import type { Goal, CampusEvent, CampusLog, CampusLogStatus, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, QuoteStatus, TaskProof, TaskProofStatus, Completion, Credentials, Membership, Snapshot, User, Vendor, VendorStatus } from "@/types";
 
 /** Thrown when the campus tables have not been created in the database yet (migration 20261223100000). */
 export class CampusNotReady extends Error {
@@ -6,6 +6,15 @@ export class CampusNotReady extends Error {
     super("Campus tables are not set up on the database yet.");
   }
 }
+
+/** Thrown when the goals table has not been created in the database yet (migration 20261224120000). */
+export class GoalsNotReady extends Error {
+  constructor() {
+    super("The goals table is not set up on the database yet.");
+  }
+}
+
+export type GoalPatch = Partial<Pick<Goal, "status" | "doneAt" | "deadline">>;
 
 export type CollegePatch = Partial<Pick<College, "status" | "proof" | "verifiedAt" | "departments" | "hostels" | "publishedEmails">>;
 export type CampusMemberPatch = Partial<Pick<CampusMember, "status" | "familyUserId" | "familyLinkedAt" | "department" | "hostel" | "role">>;
@@ -99,6 +108,11 @@ export interface Repository {
   listCampusLogs(filter: { collegeId?: string; userId?: string; status?: CampusLogStatus; withImages?: boolean }): Promise<CampusLog[]>;
   getCampusLog(id: string): Promise<CampusLog | null>;
   updateCampusLog(id: string, patch: CampusLogPatch): Promise<CampusLog | null>;
+
+  addGoal(goal: Goal): Promise<void>;
+  listGoals(userId: string): Promise<Goal[]>;
+  /** Changes one of this user's goals. Returns null when it is not theirs or does not exist. */
+  updateGoal(id: string, userId: string, patch: GoalPatch): Promise<Goal | null>;
 
   listVendors(): Promise<Vendor[]>;
   addVendor(vendor: Vendor): Promise<Vendor>;

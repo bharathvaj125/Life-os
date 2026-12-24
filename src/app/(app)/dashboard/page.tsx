@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Check, Flame, Gift, ListChecks, TrendingDown, TrendingUp, Users, Zap, Leaf } from "lucide-react";
+import { ArrowUpRight, Check, Flame, Gift, ListChecks, Target, TrendingDown, TrendingUp, Trophy, Users, Leaf } from "lucide-react";
+import { GoalMini } from "@/components/goals/goal-card";
+import { getGoalsView } from "@/services/goals";
+import { deckRating, getRating } from "@/services/rating";
 import { getRewards } from "@/services/rewards";
 import { GameDeck } from "@/components/gamification/game-deck";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
@@ -30,10 +33,12 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [{ snapshots, trend }, { nudges, progress, weather, tasks }, rewards] = await Promise.all([
+  const [{ snapshots, trend }, { nudges, progress, weather, tasks }, rewards, rating, goals] = await Promise.all([
     getFootprintView(user.id),
     getActionsView(user),
     getRewards(user),
+    getRating(user.id),
+    getGoalsView(user),
   ]);
   const { latest, changePct } = trend;
   const perPerson = latest ? Math.round(latest.totalKg / user.householdSize) : null;
@@ -131,6 +136,27 @@ export default async function DashboardPage() {
         </div>
       </section>
 
+      {goals.ready ? (
+        <section className="goal-summary" aria-label="My goals">
+          <div className="goal-summary-head">
+            <div>
+              <p className="eyebrow">My goals</p>
+              <h2>{goals.active.length ? `${goals.active.filter((g) => g.state === "on_track").length} of ${goals.active.length} on track` : "Set a goal and we will help you reach it"}</h2>
+            </div>
+            <Link className="button button-outline" href="/goals">
+              <Target size={16} aria-hidden="true" /> {goals.active.length ? "See my plan" : "Set a goal"}
+            </Link>
+          </div>
+          {goals.active.length ? (
+            <ul className="goal-mini-list">
+              {goals.active.slice(0, 3).map((g) => <GoalMini key={g.goal.id} v={g} />)}
+            </ul>
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>Fewer units, a lower bill, a daily habit, a higher Green Rating or rooftop solar: pick one and get steps worked out for your home.</p>
+          )}
+        </section>
+      ) : null}
+
       <h2 className="section-title" style={{ margin: "8px 0 4px" }}>Home at a glance</h2>
 
       <section className="stats" aria-label="Key household metrics">
@@ -168,17 +194,18 @@ export default async function DashboardPage() {
         <Stat
           label={
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              LiFE Level & Points
-              <TermHelp termKey="points" />
+              Green Rating
+              <TermHelp termKey="rating" />
             </span>
           }
           value={
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <Zap size={22} style={{ color: "var(--surya-600)" }} />
-              <CountUp value={progress.points} /> pts
+              <Trophy size={22} style={{ color: "var(--surya-600)" }} />
+              {rating.rounds ? <CountUp value={rating.rating} /> : "Unrated"}
+              {rating.lastDelta !== null ? <small className={rating.lastDelta >= 0 ? "delta-up" : "delta-down"} style={{ fontSize: "14px" }}>{rating.lastDelta >= 0 ? "+" : ""}{rating.lastDelta}</small> : null}
             </span>
           }
-          note={`${progress.level.name}${progress.level.nextAt ? ` · ${progress.level.toNext} pts to next rank` : " · Max Rank Achieved"}`}
+          note={rating.place ? `${rating.band.name} · #${rating.place} of ${rating.ratedCount} · top ${rating.topPct}%` : "Rated after your first weekly round"}
         />
         <Stat
           label={
@@ -211,6 +238,7 @@ export default async function DashboardPage() {
       <div style={{ marginBottom: "24px" }}>
         <GameDeck
           compact
+          rating={deckRating(rating)}
           points={progress.points}
           level={progress.level}
           streak={progress.streak}

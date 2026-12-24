@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { JoinChallengeButton, LeaderboardOptIn } from "@/components/community/community-controls";
 import { LeaderboardView } from "@/components/community/leaderboard-view";
+import { RatingCard } from "@/components/gamification/rating-card";
+import { BADGE_MIN_ROUNDS, START_RATING } from "@/lib/calculations/rating";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/field";
 import { TermHelp } from "@/components/ui/term-help";
@@ -75,15 +77,27 @@ export default async function CommunityPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "10px" }}>
           <div>
             <h2 className="section-title" style={{ margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-              <span>Citizen Honor Roll & District Leaderboards</span>
-              <TermHelp termKey="points" />
+              <span>Green Rating & District Leaderboards</span>
+              <TermHelp termKey="rating" />
             </h2>
             <p className="muted" style={{ margin: "4px 0 0" }}>
-              See which district is ahead, then open any district to see its people. Evidence counts for more than promises.
+              Weekly rounds, a rating that moves like LeetCode&apos;s, and a board for every district. Evidence counts for more than promises.
             </p>
           </div>
         </div>
       </div>
+
+      <RatingCard r={view.rating} />
+
+      <details className="score-guide" id="how-rating-works" style={{ marginBottom: "20px" }}>
+        <summary>How the Green Rating works</summary>
+        <div className="score-guide-body">
+          <p><strong>Like a LeetCode contest rating.</strong> Everyone starts at {START_RATING}. Each week, Monday to Sunday, is one round. Do at least one action in the week and you are in it; skip a week and your rating stays where it is.</p>
+          <p><strong>Your round score</strong> is that week&apos;s points (10 for every kg of CO₂ an action cuts), weighed by proof: approved photos, things the app saw and scanned bills count in full, tick-boxes a quarter, or half once your bill is scanned.</p>
+          <p><strong>Your rating moves</strong> by how you finished against how you were expected to finish. Finishing above households rated higher than you lifts you the most; finishing below lower-rated households costs the most. Your first rounds move the rating a lot, then it settles, so one lucky week cannot carry anyone.</p>
+          <p><strong>Badges.</strong> After {BADGE_MIN_ROUNDS} rounds, the top 25% of rated households are Green Knights and the top 5% are Earth Guardians. Stages by rating: Seedling, Sprout (1550), Sapling (1650), Grove (1800), Forest (2000).</p>
+        </div>
+      </details>
 
       {/* Trust tiers explainer banner */}
       <div
@@ -133,6 +147,7 @@ export default async function CommunityPage() {
 
       <LeaderboardView
         allRows={view.allRows}
+        roundEnds={view.rating.live.ends}
         districts={view.districts}
         userPrefix={view.userPrefix}
         userRegion={view.userRegion}

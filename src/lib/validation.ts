@@ -36,6 +36,20 @@ export const loginSchema = z.object({ email: emailField, password: z.string().mi
 
 export const profileSchema = z.object({ leaderboardOptIn: z.boolean() });
 
+const goalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+
+export const goalSchema = z.object({
+  kind: z.enum(["units", "bill", "carbon", "habit", "rating", "solar"], { error: "Pick a kind of goal" }),
+  target: z.coerce.number({ error: "Enter a number for the target" }).min(0, "The target cannot be negative").max(100000, "That target looks too high"),
+  deadline: goalDate,
+  taskId: z.string().max(40).optional(),
+});
+
+export const goalPatchSchema = z.object({
+  action: z.enum(["drop", "move"]),
+  deadline: goalDate.optional(),
+});
+
 export const solarSchema = z.object({
   roofAreaM2: z.coerce.number().min(5, "Roof area must be at least 5 m²").max(5000, "Roof area looks too high"),
   monthlyKwh: z.coerce.number().min(10, "Enter your monthly units").max(10000, "Units look too high"),

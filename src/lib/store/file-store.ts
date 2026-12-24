@@ -33,6 +33,7 @@ function load(): Promise<StoreData> {
       data.campusMembers ??= [];
       data.campusEvents ??= [];
       data.campusLogs ??= [];
+      data.goals ??= [];
       // Public directory entries added after a data file was first written are filled in, once each.
       const known = new Set(data.vendors.map((v) => v.id));
       for (const v of buildPublicDirectory(new Date().toISOString())) if (!known.has(v.id)) data.vendors.push(v);
@@ -60,6 +61,21 @@ function mutate<T>(fn: (data: StoreData) => T): Promise<T> {
 }
 
 export const fileStore: Repository = {
+  async addGoal(goal) {
+    return mutate((d) => { d.goals.push(goal); });
+  },
+  async listGoals(userId) {
+    return (await load()).goals.filter((x) => x.userId === userId);
+  },
+  async updateGoal(id, userId, patch) {
+    return mutate((d) => {
+      const goal = d.goals.find((x) => x.id === id && x.userId === userId);
+      if (!goal) return null;
+      Object.assign(goal, patch);
+      return goal;
+    });
+  },
+
   async createUser(user) {
     return mutate((d) => { d.users.push(user); return user; });
   },

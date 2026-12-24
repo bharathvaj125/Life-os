@@ -29,6 +29,7 @@ const READS = new Set<keyof Repository>([
   "getCampusEvent",
   "listCampusLogs",
   "getCampusLog",
+  "listGoals",
 ]);
 
 /** Reads that must never be served from memory: sign-in checks a password hash. */

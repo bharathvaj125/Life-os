@@ -18,7 +18,18 @@ export interface Quest {
   cadence: "daily" | "weekly" | "once";
 }
 
+/** Green Rating, shown in place of the points total when given (see rating.ts). */
+export interface DeckRating {
+  rating: number;
+  lastDelta: number | null;
+  rounds: number;
+  stage: number;
+  band: { name: string; nextName: string | null; toNext: number; pct: number };
+  liveScore: number;
+}
+
 interface Props {
+  rating?: DeckRating;
   points: number;
   level: { level: number; name: string; from: number; nextAt: number | null; nextName: string | null; toNext: number };
   streak: { current: number; longest: number };
@@ -53,7 +64,7 @@ function Confetti() {
 }
 
 /** The ring around the level badge, filling towards the next rank. */
-function LevelRing({ pct, level }: { pct: number; level: number }) {
+function LevelRing({ pct, level, word = "LEVEL" }: { pct: number; level: number; word?: string }) {
   const r = 38;
   const c = 2 * Math.PI * r;
   return (
@@ -62,14 +73,17 @@ function LevelRing({ pct, level }: { pct: number; level: number }) {
         <circle cx="50" cy="50" r={r} className="gd-ring-bg" />
         <circle cx="50" cy="50" r={r} className="gd-ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
       </svg>
-      <span className="gd-ring-level"><small>LEVEL</small>{level}</span>
+      <span className="gd-ring-level"><small>{word}</small>{level}</span>
     </div>
   );
 }
 
-export function GameDeck({ points, level, streak, week, pointsToday, dailyGoal, quests, questPrefix = "", compact = false }: Props) {
+export function GameDeck({ rating, points, level, streak, week, pointsToday, dailyGoal, quests, questPrefix = "", compact = false }: Props) {
   const streakNow = streak.current;
-  const prev = useRef({ points, level: level.level, streak: streakNow });
+  // With a rating, the number that grows on a claim is this week's round score; otherwise the points total.
+  const tracked = rating ? rating.liveScore : points;
+  const rated = !!rating;
+  const prev = useRef({ points: tracked, level: level.level, streak: streakNow });
   const [gain, setGain] = useState<{ n: number; key: number } | null>(null);
   const [levelUp, setLevelUp] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
@@ -78,13 +92,13 @@ export function GameDeck({ points, level, streak, week, pointsToday, dailyGoal, 
   // The page re-renders with fresh numbers after every claim. Notice what grew and celebrate it.
   useEffect(() => {
     const before = prev.current;
-    prev.current = { points, level: level.level, streak: streakNow };
+    prev.current = { points: tracked, level: level.level, streak: streakNow };
     const timers: number[] = [];
-    if (points > before.points) {
-      setGain({ n: points - before.points, key: Date.now() });
+    if (tracked > before.points) {
+      setGain({ n: Math.round((tracked - before.points) * 10) / 10, key: Date.now() });
       timers.push(window.setTimeout(() => setGain(null), 1800));
     }
-    if (level.level > before.level) {
+    if (!rated && level.level > before.level) {
       setLevelUp(level.name);
       timers.push(window.setTimeout(() => setLevelUp(null), 4200));
     }
@@ -94,7 +108,7 @@ export function GameDeck({ points, level, streak, week, pointsToday, dailyGoal, 
       timers.push(window.setTimeout(() => setToast(null), 3200));
     }
     return () => timers.forEach(window.clearTimeout);
-  }, [points, level.level, level.name, streakNow]);
+  }, [tracked, rated, level.level, level.name, streakNow]);
 
   const span = level.nextAt === null ? 1 : level.nextAt - level.from;
   const pct = level.nextAt === null ? 100 : Math.min(100, Math.max(0, Math.round(((points - level.from) / span) * 100)));
@@ -107,22 +121,43 @@ export function GameDeck({ points, level, streak, week, pointsToday, dailyGoal, 
 
   return (
     <section className={`gd${compact ? " gd-compact" : ""}`} aria-label="Your progress">
-      {/* ---- level ---- */}
-      <div className="gd-card gd-level">
-        <LevelRing pct={pct} level={level.level} />
-        <div className="gd-body">
-          <span className="gd-kicker">Rank</span>
-          <strong className="gd-title">{level.name}</strong>
-          <div className="gd-points">
-            <Zap size={16} aria-hidden="true" />
-            <CountUp value={points} /> pts
-            {gain ? <span key={gain.key} className="gd-gain">+{gain.n}</span> : null}
-            {gain ? <Confetti key={`c${gain.key}`} /> : null}
+      {/* ---- level, or the Green Rating when there is one ---- */}
+      {rating ? (
+        <div className="gd-card gd-level">
+          <LevelRing pct={rating.band.pct} level={rating.stage} word="STAGE" />
+          <div className="gd-body">
+            <span className="gd-kicker">Green Rating · {rating.band.name}</span>
+            <strong className="gd-title">
+              {rating.rounds ? rating.rating : "Unrated"}
+              {rating.lastDelta !== null ? <small className={rating.lastDelta >= 0 ? "delta-up" : "delta-down"}> {rating.lastDelta >= 0 ? "▲" : "▼"} {Math.abs(rating.lastDelta)}</small> : null}
+            </strong>
+            <div className="gd-points">
+              <Zap size={16} aria-hidden="true" />
+              <CountUp value={rating.liveScore} /> pts in this week&apos;s round
+              {gain ? <span key={gain.key} className="gd-gain">+{gain.n}</span> : null}
+              {gain ? <Confetti key={`c${gain.key}`} /> : null}
+            </div>
+            <div className="gd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={rating.band.pct} aria-label="Progress to the next stage"><i style={{ width: `${rating.band.pct}%` }} /></div>
+            <span className="gd-sub">{!rating.rounds ? "Your first rating comes after Sunday's round" : rating.band.nextName ? `${rating.band.toNext} rating to ${rating.band.nextName}` : "Top stage reached"}</span>
           </div>
-          <div className="gd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Progress to the next rank"><i style={{ width: `${pct}%` }} /></div>
-          <span className="gd-sub">{level.nextAt === null ? "Top rank reached" : `${level.toNext} pts to ${level.nextName}`}</span>
         </div>
-      </div>
+      ) : (
+        <div className="gd-card gd-level">
+          <LevelRing pct={pct} level={level.level} />
+          <div className="gd-body">
+            <span className="gd-kicker">Rank</span>
+            <strong className="gd-title">{level.name}</strong>
+            <div className="gd-points">
+              <Zap size={16} aria-hidden="true" />
+              <CountUp value={points} /> pts
+              {gain ? <span key={gain.key} className="gd-gain">+{gain.n}</span> : null}
+              {gain ? <Confetti key={`c${gain.key}`} /> : null}
+            </div>
+            <div className="gd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Progress to the next rank"><i style={{ width: `${pct}%` }} /></div>
+            <span className="gd-sub">{level.nextAt === null ? "Top rank reached" : `${level.toNext} pts to ${level.nextName}`}</span>
+          </div>
+        </div>
+      )}
 
       {/* ---- streak ---- */}
       <div className={`gd-card gd-streak heat-${heat}`}>

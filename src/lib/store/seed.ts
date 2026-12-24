@@ -10,6 +10,9 @@ function rng(seed: number) {
   return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
 }
 
+const HABIT_TASKS = TASKS.filter((t) => t.cadence !== "once" && !t.window && t.points > 0);
+const PHOTO_TASKS = TASKS.filter((t) => t.proof && t.id !== "solar-installed");
+
 const NAMES = ["Karthik", "Divya", "Senthil", "Meena", "Vignesh", "Priya", "Murugan", "Lakshmi", "Arjun", "Nandhini", "Surya", "Kaviya", "Prakash", "Janani", "Dinesh", "Revathi", "Gokul", "Swathi"];
 const REGIONS: { prefix: string; pincode: string }[] = [
   { prefix: "600", pincode: "600040" },
@@ -54,10 +57,12 @@ export function buildSeed(now: Date): StoreData {
       }
 
       const seen = new Set<string>();
-      const count = 6 + Math.floor(rand() * 8);
+      // About eight weeks of actions, so the weekly Green Rating rounds have a history to show.
+      const count = 16 + Math.floor(rand() * 22);
       for (let n = 0; n < count; n++) {
-        const task = TASKS[Math.floor(rand() * 8)];
-        const date = addDays(today, -Math.floor(rand() * 13));
+        // Mostly everyday habits; now and then a big one-off that a photo would prove.
+        const task = rand() < 0.04 ? PHOTO_TASKS[Math.floor(rand() * PHOTO_TASKS.length)] : HABIT_TASKS[Math.floor(rand() * HABIT_TASKS.length)];
+        const date = addDays(today, -Math.floor(rand() * 56));
         const key = dedupeKeyFor(task, date);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -69,7 +74,7 @@ export function buildSeed(now: Date): StoreData {
     }
   });
 
-  return { users, snapshots, completions, challenges, memberships: memberships.filter((m, i, all) => all.findIndex((x) => x.challengeId === m.challengeId && x.userId === m.userId) === i), vendors: [...buildPublicDirectory(createdAt), ...buildSampleVendors(createdAt)], credentials: [], billProofs: [], taskProofs: [], quoteRequests: [], quoteMessages: [], odometerReadings: [], rewardCards: [], colleges: [], campusMembers: [], campusEvents: [], campusLogs: [] };
+  return { goals: [], users, snapshots, completions, challenges, memberships: memberships.filter((m, i, all) => all.findIndex((x) => x.challengeId === m.challengeId && x.userId === m.userId) === i), vendors: [...buildPublicDirectory(createdAt), ...buildSampleVendors(createdAt)], credentials: [], billProofs: [], taskProofs: [], quoteRequests: [], quoteMessages: [], odometerReadings: [], rewardCards: [], colleges: [], campusMembers: [], campusEvents: [], campusLogs: [] };
 }
 
 /**

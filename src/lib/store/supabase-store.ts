@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { CampusEvent, CampusLog, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
-import { CampusNotReady, type Repository } from "./repository";
+import type { Goal, CampusEvent, CampusLog, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
+import { CampusNotReady, GoalsNotReady, type Repository } from "./repository";
 
 /**
  * Supabase PostgreSQL adapter. It uses the service-role key, which exists only on the server: sessions
@@ -68,6 +68,9 @@ async function insertWithAiCheck(table: "task_proofs" | "odometer_readings", row
   }
   return result;
 }
+const toGoal = (r: Row): Goal => ({ id: r.id as string, userId: r.user_id as string, kind: r.kind as Goal["kind"], target: Number(r.target), baseline: r.baseline == null ? null : Number(r.baseline), baselinePeriod: (r.baseline_period as string | null) ?? null, taskId: (r.task_id as string | null) ?? undefined, deadline: r.deadline as string, status: r.status as Goal["status"], createdAt: r.created_at as string, doneAt: (r.done_at as string | null) ?? undefined });
+const fromGoal = (x: Goal) => ({ id: x.id, user_id: x.userId, kind: x.kind, target: x.target, baseline: x.baseline, baseline_period: x.baselinePeriod, task_id: x.taskId ?? null, deadline: x.deadline, status: x.status, created_at: x.createdAt, done_at: x.doneAt ?? null });
+
 const toCard = (r: Row): RewardCard => ({ id: r.id as string, userId: r.user_id as string, sourceKey: r.source_key as string, reason: r.reason as string, createdAt: r.created_at as string, scratchedAt: (r.scratched_at as string | null) ?? undefined, rewardKind: (r.reward_kind as RewardCard["rewardKind"] | null) ?? undefined, rewardPoints: r.reward_points == null ? undefined : Number(r.reward_points), rewardLabel: (r.reward_label as string | null) ?? undefined, prizeId: (r.prize_id as string | null) ?? undefined, voucherCode: (r.voucher_code as string | null) ?? undefined, voucherExpiresAt: (r.voucher_expires_at as string | null) ?? undefined, redeemedAt: (r.redeemed_at as string | null) ?? undefined, redeemedBy: (r.redeemed_by as string | null) ?? undefined });
 
 const toQuote = (r: Row): QuoteRequest => ({ id: r.id as string, citizenId: r.citizen_id as string, vendorId: r.vendor_id as string, topic: r.topic as QuoteRequest["topic"], status: r.status as QuoteRequest["status"], createdAt: r.created_at as string, updatedAt: r.updated_at as string });
@@ -426,6 +429,28 @@ export function supabaseStore(): Repository {
       const next = { ...current, ...patch };
       campusWrite((await db().from("campus_logs").update(logRow(next)).eq("id", id)).error);
       return next;
+    },
+
+    async addGoal(goal) {
+      const { error } = await db().from("goals").insert(fromGoal(goal));
+      if (missingTable(error)) throw new GoalsNotReady();
+      if (error) throw error;
+    },
+    async listGoals(userId) {
+      const { data, error } = await db().from("goals").select("*").eq("user_id", userId).order("created_at", { ascending: true }).limit(200);
+      if (missingTable(error)) throw new GoalsNotReady();
+      if (error) throw error;
+      return data.map(toGoal);
+    },
+    async updateGoal(id, userId, patch) {
+      const row: Record<string, unknown> = {};
+      if (patch.status !== undefined) row.status = patch.status;
+      if (patch.doneAt !== undefined) row.done_at = patch.doneAt;
+      if (patch.deadline !== undefined) row.deadline = patch.deadline;
+      const { data, error } = await db().from("goals").update(row).eq("id", id).eq("user_id", userId).select("*").maybeSingle();
+      if (missingTable(error)) throw new GoalsNotReady();
+      if (error) throw error;
+      return data ? toGoal(data) : null;
     },
 
     async listVendors() {

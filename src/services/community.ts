@@ -1,6 +1,6 @@
 import "server-only";
 import type { User } from "@/types";
-import { challengeProgress, levelFor } from "@/lib/calculations/gamification";
+import { challengeProgress } from "@/lib/calculations/gamification";
 import { regionLabel, regionOf } from "@/lib/calculations/aggregate";
 import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
@@ -8,16 +8,27 @@ import { ApiError } from "@/lib/api";
 import { completeTask } from "./actions";
 import { carbonCut, carbonScore, rankDistricts, rankingScore, type DistrictScore } from "@/lib/calculations/ranking";
 import { photoVerifiedUserIds } from "./proofs";
-
-/** The first three sample households of each area stand in for bill-scanned ones. The tier is not stored for them in the database. */
-const sampleBillScanned = /^demo-\d{3}-[123]$/;
+import { buildRatingBoard, summaryFor, tierResolver, type RatingSummary } from "./rating";
+import { BADGE_LABEL, bandFor } from "@/lib/calculations/rating";
 
 export interface LeaderRow {
   rank: number;
   displayName: string;
   region: string;
   pincodePrefix: string;
-  /** The ranking score: claimed points weighed by how well each is backed by evidence. */
+  /** Green Rating (LeetCode-style, starts at 1500). What the people board sorts by. */
+  rating: number;
+  /** Change from the household's last round, or null before its first. */
+  ratingDelta: number | null;
+  /** Weekly rounds played. 0 means unrated. */
+  rounds: number;
+  /** "Earth Guardian", "Green Knight", or null. */
+  badge: string | null;
+  /** This week's round so far: evidence-weighted score, place, and projected rating change. */
+  liveScore: number;
+  liveRank: number | null;
+  liveDelta: number | null;
+  /** All-time evidence-weighted score (what the old points board sorted by). */
   points: number;
   /** Points the household claimed, before weighting. */
   claimed: number;
@@ -25,6 +36,7 @@ export interface LeaderRow {
   verifiedPoints: number;
   /** Claimed points nobody could check, counted at a lower weight. */
   selfPoints: number;
+  /** Name of the rating range (Seedling, Sprout, Sapling, Grove, Forest). */
   level: string;
   isYou: boolean;
   isDemo: boolean;
@@ -51,49 +63,55 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
     .filter((c) => c.endsOn >= today && (c.regionPrefix === null || c.regionPrefix === prefix))
     .map((c) => ({ ...c, progress: challengeProgress(c, memberships, completions), joined: joined.has(c.id) }));
 
-  const claimedBy = new Map<string, number>();
   const byUser = new Map<string, { taskId: string; points: number }[]>();
-  for (const c of completions) {
-    claimedBy.set(c.userId, (claimedBy.get(c.userId) ?? 0) + c.points);
-    byUser.set(c.userId, [...(byUser.get(c.userId) ?? []), { taskId: c.taskId, points: c.points }]);
-  }
+  for (const c of completions) byUser.set(c.userId, [...(byUser.get(c.userId) ?? []), { taskId: c.taskId, points: c.points }]);
 
-  // A household is "bill-scanned" when a scanned bill still matches the units saved for that month. Nobody is
-  // "smart meter" yet: that tier is planned. Sample households carry a tier of their own so the board has examples.
-  const kwhByMonth = new Map(snapshots.map((x) => [`${x.userId}:${x.period}`, x.electricityKwh]));
-  const scanned = new Set(proofs.filter((p) => Math.abs((kwhByMonth.get(`${p.userId}:${p.period}`) ?? -1) - p.units) < 0.5).map((p) => p.userId));
-  const tierOf = (u: User): "self_reported" | "bill_verified" | "smart_meter" => (scanned.has(u.id) ? "bill_verified" : u.verificationTier ?? (sampleBillScanned.test(u.id) ? "bill_verified" : "self_reported"));
-
+  const tierOf = tierResolver(proofs, snapshots);
   // What people claim is weighed by how well it is backed, so a household with photos and a scanned bill outranks one that only ticks boxes.
   const scoreOf = (u: User) => rankingScore(byUser.get(u.id) ?? [], tierOf(u) !== "self_reported");
   const snapsBy = new Map<string, { period: string; totalKg: number }[]>();
   for (const x of snapshots) snapsBy.set(x.userId, [...(snapsBy.get(x.userId) ?? []), x]);
 
-  // Only people who opted in appear, plus you, so you can always see your own standing.
+  // Green Rating: weekly rounds, ranked on those weighted scores, moving each rating the LeetCode way (see rating.ts).
+  const ratings = buildRatingBoard(users, completions, tierOf, now);
+  const ratingOf = new Map<string, RatingSummary>(users.map((u) => [u.id, summaryFor(ratings, u.id)]));
+  const you = ratingOf.get(user.id) as RatingSummary;
+
+  // Only people who opted in appear, plus you, so you can always see your own standing. Rated households come
+  // first, by rating; households that have not played a round yet follow.
   const board = (scope: (u: User) => boolean): LeaderRow[] =>
     users
       .filter((u) => (u.leaderboardOptIn || u.id === user.id) && scope(u))
-      .map((u) => ({ u, r: scoreOf(u) }))
-      .sort((a, b) => b.r.score - a.r.score || b.r.verified - a.r.verified || a.u.displayName.localeCompare(b.u.displayName))
-      .map(({ u, r }, i) => ({
-        ...(() => {
-          const cut = carbonCut(snapsBy.get(u.id) ?? []);
-          return { cutKg: cut?.cutKg ?? null, cutPct: cut?.cutPct ?? null, carbonScore: cut ? carbonScore(cut, tierOf(u) !== "self_reported") : null };
-        })(),
-        rank: i + 1,
-        displayName: u.displayName,
-        region: regionLabel(regionOf(u.pincode)),
-        pincodePrefix: regionOf(u.pincode),
-        points: r.score,
-        claimed: r.claimed,
-        verifiedPoints: r.verified,
-        selfPoints: r.selfReported,
-        level: levelFor(claimedBy.get(u.id) ?? 0).name,
-        isYou: u.id === user.id,
-        isDemo: u.isDemo,
-        verificationTier: tierOf(u),
-        photoVerified: photoVerified.has(u.id),
-      }));
+      .map((u) => ({ u, r: scoreOf(u), g: ratingOf.get(u.id) as RatingSummary }))
+      .sort((a, b) => Number(b.g.rounds > 0) - Number(a.g.rounds > 0) || b.g.rating - a.g.rating || b.r.score - a.r.score || a.u.displayName.localeCompare(b.u.displayName))
+      .map(({ u, r, g }, i) => {
+        const cut = carbonCut(snapsBy.get(u.id) ?? []);
+        return {
+          cutKg: cut?.cutKg ?? null,
+          cutPct: cut?.cutPct ?? null,
+          carbonScore: cut ? carbonScore(cut, tierOf(u) !== "self_reported") : null,
+          rank: i + 1,
+          displayName: u.displayName,
+          region: regionLabel(regionOf(u.pincode)),
+          pincodePrefix: regionOf(u.pincode),
+          rating: g.rating,
+          ratingDelta: g.lastDelta,
+          rounds: g.rounds,
+          badge: g.badge ? BADGE_LABEL[g.badge] : null,
+          liveScore: g.live.score,
+          liveRank: g.live.rank,
+          liveDelta: g.live.projected,
+          points: r.score,
+          claimed: r.claimed,
+          verifiedPoints: r.verified,
+          selfPoints: r.selfReported,
+          level: bandFor(g.rating).name,
+          isYou: u.id === user.id,
+          isDemo: u.isDemo,
+          verificationTier: tierOf(u),
+          photoVerified: photoVerified.has(u.id),
+        };
+      });
 
   const trim = (rows: LeaderRow[]) => {
     const top = rows.slice(0, 15);
@@ -104,9 +122,11 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
   const statewideRows = board(() => true);
   const localRows = board((u) => regionOf(u.pincode) === prefix);
 
-  // Districts are ranked on opted-in households only, by average score so size does not decide it.
+  // Districts are ranked on opted-in, rated households only, by average Green Rating so size does not decide it.
   const districts: (DistrictScore & { name: string; isYours: boolean })[] = rankDistricts(
-    users.filter((u) => u.leaderboardOptIn).map((u) => ({ prefix: regionOf(u.pincode), ...(({ score, verified, claimed }) => ({ score, verified, claimed }))(scoreOf(u)) }))
+    users
+      .filter((u) => u.leaderboardOptIn && (ratingOf.get(u.id)?.rounds ?? 0) > 0)
+      .map((u) => ({ prefix: regionOf(u.pincode), score: ratingOf.get(u.id)?.rating ?? 0, ...(({ verified, claimed }) => ({ verified, claimed }))(scoreOf(u)) }))
   ).map((d) => ({ ...d, name: regionLabel(d.prefix), isYours: d.prefix === prefix }));
 
   return {
@@ -117,6 +137,7 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
     local: { label: regionLabel(prefix), rows: trim(localRows) },
     statewide: { rows: trim(statewideRows) },
     allRows: statewideRows, // Full list so client can filter by any district or tier seamlessly
+    rating: you,
     includesDemo: users.some((u) => u.isDemo),
   };
 }

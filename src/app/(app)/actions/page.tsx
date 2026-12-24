@@ -13,6 +13,7 @@ import { formatHour } from "@/features/gamification/tasks";
 import { requireUser } from "@/lib/auth/session";
 import { num } from "@/lib/format";
 import { getActionsView, type TaskView } from "@/services/actions";
+import { deckRating, getRating } from "@/services/rating";
 import { Shield, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Behavioural Nudges & Micro-Tasks" };
@@ -30,7 +31,7 @@ function TaskControl({ task: t }: { task: TaskView }) {
 
 export default async function ActionsPage() {
   const user = await requireUser();
-  const { nudges, tasks, progress, weather, snapshots } = await getActionsView(user);
+  const [{ nudges, tasks, progress, weather, snapshots }, rating] = await Promise.all([getActionsView(user), getRating(user.id)]);
 
   const dailyTasks = tasks.filter((t) => t.cadence === "daily");
   const weeklyTasks = tasks.filter((t) => t.cadence === "weekly");
@@ -50,6 +51,7 @@ export default async function ActionsPage() {
       </p>
 
       <GameDeck
+        rating={deckRating(rating)}
         points={progress.points}
         level={progress.level}
         streak={progress.streak}

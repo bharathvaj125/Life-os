@@ -5,7 +5,7 @@ import type { LeaderRow } from "@/services/community";
 import { DISTRICT_LIST, regionLabel } from "@/lib/calculations/aggregate";
 import { num } from "@/lib/format";
 import { TermHelp } from "@/components/ui/term-help";
-import { BadgeCheck, Leaf, MapPin, Search, ShieldCheck, Trophy, Users } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, Crown, Leaf, MapPin, Medal, Search, ShieldCheck, Swords, Trophy, Users } from "lucide-react";
 import { ScoreGuide } from "@/components/community/score-guide";
 import { MIN_DISTRICT_HOUSEHOLDS, type DistrictScore } from "@/lib/calculations/ranking";
 
@@ -13,6 +13,7 @@ type DistrictRow = DistrictScore & { name: string; isYours: boolean };
 
 interface LeaderboardViewProps {
   allRows: LeaderRow[];
+  roundEnds: string;
   districts: DistrictRow[];
   userPrefix: string;
   userRegion: string;
@@ -27,15 +28,15 @@ const medalColors: Record<number, string> = {
   3: "#B45309", // Bronze
 };
 
-/** Districts ranked against each other. The score is the average per household, so a big district cannot win just by being big. */
+/** Districts ranked against each other by the average Green Rating of their rated households, so a big district cannot win just by being big. */
 function DistrictBoard({ districts, onOpen }: { districts: DistrictRow[]; onOpen: (prefix: string) => void }) {
   const ranked = districts.filter((d) => d.rank !== null);
   const waiting = districts.filter((d) => d.rank === null);
   const top = Math.max(1, ...ranked.map((d) => d.avgScore));
-  if (districts.length === 0) return <p className="muted">No households have joined the leaderboard yet, so no district is ranked.</p>;
+  if (districts.length === 0) return <p className="muted">No rated households have joined the leaderboard yet, so no district is ranked.</p>;
   return (
     <div className="district-board">
-      {ranked.length === 0 ? <p className="muted">No district has {MIN_DISTRICT_HOUSEHOLDS} opted-in households yet, so none is ranked.</p> : null}
+      {ranked.length === 0 ? <p className="muted">No district has {MIN_DISTRICT_HOUSEHOLDS} rated, opted-in households yet, so none is ranked.</p> : null}
       <ol className="district-list">
         {ranked.map((d) => (
           <li key={d.prefix} className={`district-row${d.isYours ? " yours" : ""}${d.rank === 1 ? " first" : ""}`}>
@@ -47,16 +48,16 @@ function DistrictBoard({ districts, onOpen }: { districts: DistrictRow[]; onOpen
                 <span className="district-meta"><Users size={12} aria-hidden="true" /> {d.households} households</span>
               </div>
               <div className="district-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (d.avgScore / top) * 100)}%` }} /></div>
-              <span className="district-sub">{d.verifiedShare}% of claimed points are backed by evidence · {num(d.totalScore)} points in total</span>
+              <span className="district-sub">{d.verifiedShare}% of claimed points are backed by evidence</span>
             </div>
-            <div className="district-score"><b>{num(d.avgScore)}</b><small>avg per household</small></div>
+            <div className="district-score"><b>{num(Math.round(d.avgScore))}</b><small>average rating</small></div>
             <button type="button" className="plan-link" onClick={() => onOpen(d.prefix)}>See people</button>
           </li>
         ))}
       </ol>
       {waiting.length > 0 ? (
         <p className="muted district-wait">
-          Not ranked yet (needs {MIN_DISTRICT_HOUSEHOLDS} opted-in households): {waiting.map((d) => `${d.name} (${d.households})`).join(", ")}.
+          Not ranked yet (needs {MIN_DISTRICT_HOUSEHOLDS} rated, opted-in households): {waiting.map((d) => `${d.name} (${d.households})`).join(", ")}.
         </p>
       ) : null}
     </div>
@@ -94,8 +95,41 @@ function CarbonBoard({ rows }: { rows: LeaderRow[] }) {
   );
 }
 
-export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: LeaderboardViewProps) {
-  const [view, setView] = useState<"carbon" | "districts" | "people">("carbon");
+/** This week's round so far, like a live contest table: score, place and the rating change if it ended now. */
+function RoundBoard({ rows, roundEnds }: { rows: LeaderRow[]; roundEnds: string }) {
+  const playing = rows.filter((r) => r.liveScore > 0).sort((a, b) => b.liveScore - a.liveScore || a.displayName.localeCompare(b.displayName));
+  const ends = new Date(`${roundEnds}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  if (playing.length === 0) return <p className="muted">Nobody has scored in this week&apos;s round yet. One action puts you in it. The round ends {ends}, 11:59 PM.</p>;
+  const top = Math.max(1, ...playing.map((r) => r.liveScore));
+  return (
+    <div className="district-board">
+      <p className="muted" style={{ margin: "0 0 10px" }}>Round ends {ends}, 11:59 PM. Then each rating moves by the change shown. Scores are this week&apos;s points, weighed by proof.</p>
+      <ol className="district-list">
+        {playing.slice(0, 25).map((r, i) => (
+          <li key={`${r.displayName}-${r.pincodePrefix}`} className={`district-row${r.isYou ? " yours" : ""}${i === 0 ? " first" : ""}`}>
+            <span className="district-rank">{i === 0 ? <Swords size={16} aria-hidden="true" /> : r.liveRank ?? i + 1}</span>
+            <div className="district-main">
+              <div className="district-top">
+                <strong>{r.displayName}</strong>
+                {r.isYou ? <span className="chip surya" style={{ fontSize: "11px" }}>You</span> : null}
+                <span className="district-meta">{r.rounds ? `Rated ${r.rating}` : "First round"}</span>
+              </div>
+              <div className="district-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (r.liveScore / top) * 100)}%` }} /></div>
+              <span className="district-sub">{num(r.liveScore)} points this week</span>
+            </div>
+            <div className="district-score">
+              {r.liveDelta !== null ? <b className={r.liveDelta >= 0 ? "delta-up" : "delta-down"}>{r.liveDelta >= 0 ? "+" : ""}{r.liveDelta}</b> : <b>—</b>}
+              <small>if it ended now</small>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, userRegion }: LeaderboardViewProps) {
+  const [view, setView] = useState<"people" | "round" | "carbon" | "districts">("people");
   const [scope, setScope] = useState<Scope>("local");
   const [tier, setTier] = useState<Tier>("all");
   const [search, setSearch] = useState("");
@@ -130,16 +164,19 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
   return (
     <div style={{ background: "var(--card-bg)", border: "1.5px solid var(--sand-200)", borderRadius: "18px", padding: "24px", boxShadow: "0 4px 20px -2px rgba(11, 37, 25, 0.05)" }}>
       <div className="lb-toggle" role="tablist" aria-label="What to rank">
+        <button type="button" role="tab" aria-selected={view === "people"} className={view === "people" ? "on" : ""} onClick={() => setView("people")}><Users size={14} aria-hidden="true" /> Rating</button>
+        <button type="button" role="tab" aria-selected={view === "round"} className={view === "round" ? "on" : ""} onClick={() => setView("round")}><Swords size={14} aria-hidden="true" /> This week</button>
         <button type="button" role="tab" aria-selected={view === "carbon"} className={view === "carbon" ? "on" : ""} onClick={() => setView("carbon")}><Leaf size={14} aria-hidden="true" /> Carbon cut</button>
         <button type="button" role="tab" aria-selected={view === "districts"} className={view === "districts" ? "on" : ""} onClick={() => setView("districts")}><Trophy size={14} aria-hidden="true" /> Districts</button>
-        <button type="button" role="tab" aria-selected={view === "people"} className={view === "people" ? "on" : ""} onClick={() => setView("people")}><Users size={14} aria-hidden="true" /> People</button>
       </div>
       <p className="lb-how">
-        <strong>How the boards work.</strong> The carbon board compares each home with its own start, as a share, so a small flat can beat a big house; checked bills count in full and typed figures half. Points that an administrator approved from a photo, that the app saw happen, or that come from a scanned bill count in full. Tick-box habits nobody can check count for only a quarter, or half once your bill has been scanned. So proof beats promises.
+        <strong>How the boards work.</strong> The rating board works like LeetCode: everyone starts at 1500, each week is a round, and your place in the round moves your rating up or down. In a round, points that an administrator approved from a photo, that the app saw happen, or that come from a scanned bill count in full; tick-box habits nobody can check count for a quarter, or half once your bill is scanned. So proof beats promises. The carbon board compares each home with its own start, as a share, so a small flat can beat a big house.
       </p>
       <ScoreGuide />
 
-      {view === "carbon" ? (
+      {view === "round" ? (
+        <RoundBoard rows={allRows} roundEnds={roundEnds} />
+      ) : view === "carbon" ? (
         <CarbonBoard rows={allRows} />
       ) : view === "districts" ? (
         <DistrictBoard districts={districts} onOpen={(prefix) => { setScope(prefix); setView("people"); }} />
@@ -280,10 +317,10 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
                 <th>Citizen Name</th>
                 <th>District / Area</th>
                 <th>Trust Tier</th>
-                <th>Rank Tier</th>
+                <th>Stage</th>
                 <th style={{ textAlign: "right" }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                    Score <TermHelp termKey="points" />
+                    Rating <TermHelp termKey="rating" />
                   </span>
                 </th>
               </tr>
@@ -352,14 +389,31 @@ export function LeaderboardView({ allRows, districts, userPrefix, userRegion }: 
                       <span className="chip" style={{ fontSize: "11px" }}>
                         {r.level}
                       </span>
+                      {r.badge ? (
+                        <span className={`chip rating-badge ${r.badge === "Earth Guardian" ? "guardian" : "knight"}`} style={{ fontSize: "11px", marginLeft: "4px" }}>
+                          {r.badge === "Earth Guardian" ? <Crown size={11} aria-hidden="true" /> : <Medal size={11} aria-hidden="true" />} {r.badge}
+                        </span>
+                      ) : null}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <strong style={{ fontFamily: "JetBrains Mono, monospace", color: "var(--forest-900)", fontSize: "16px" }}>
-                        {num(r.points)}
-                      </strong>
-                      <div className="score-split" title="Backed by evidence, and self-reported (counted at a lower weight)">
-                        {num(r.verifiedPoints)} backed · {num(r.selfPoints)} self-reported
-                      </div>
+                      {r.rounds ? (
+                        <>
+                          <strong style={{ fontFamily: "JetBrains Mono, monospace", color: "var(--forest-900)", fontSize: "16px" }}>{r.rating}</strong>
+                          {r.ratingDelta !== null ? (
+                            <span className={r.ratingDelta >= 0 ? "delta-up" : "delta-down"} style={{ marginLeft: "6px", fontSize: "12px", fontWeight: 700, display: "inline-flex", alignItems: "center" }}>
+                              {r.ratingDelta >= 0 ? <ArrowUpRight size={12} aria-hidden="true" /> : <ArrowDownRight size={12} aria-hidden="true" />}{Math.abs(r.ratingDelta)}
+                            </span>
+                          ) : null}
+                          <div className="score-split" title="Weekly rounds played, and all-time points backed by evidence against self-reported">
+                            {r.rounds} round{r.rounds === 1 ? "" : "s"} · {num(r.verifiedPoints)} backed · {num(r.selfPoints)} self-reported
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <span className="muted" style={{ fontSize: "13px" }}>Unrated</span>
+                          <div className="score-split">Rated after the first weekly round</div>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );

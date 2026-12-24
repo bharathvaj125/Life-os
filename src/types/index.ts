@@ -125,6 +125,29 @@ export interface Challenge {
   endsOn: string;
 }
 
+export type GoalKind = "units" | "bill" | "carbon" | "habit" | "rating" | "solar";
+export type GoalStatus = "active" | "done" | "dropped";
+
+/** A target a household sets for itself. Progress is read from its own bills, actions and rating, never typed in. */
+export interface Goal {
+  id: string;
+  userId: string;
+  kind: GoalKind;
+  /** units: kWh a month · bill: ₹ a month · carbon: % below the start · habit: days a week · rating: a rating · solar: 1 */
+  target: number;
+  /** Where the household stood when it set the goal (kWh, ₹, kg CO₂ or rating), or null when nothing was logged yet. */
+  baseline: number | null;
+  /** The month the baseline came from, so only later bills count as progress. */
+  baselinePeriod: string | null;
+  /** For habit goals: the daily action to repeat, or undefined for any action. */
+  taskId?: string;
+  /** YYYY-MM-DD, India time. */
+  deadline: string;
+  status: GoalStatus;
+  createdAt: string;
+  doneAt?: string;
+}
+
 export interface Membership {
   challengeId: string;
   userId: string;
@@ -425,6 +448,7 @@ export interface CampusLog {
 }
 
 export interface StoreData {
+  goals: Goal[];
   users: User[];
   snapshots: Snapshot[];
   completions: Completion[];

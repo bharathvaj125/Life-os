@@ -24,6 +24,11 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
     explanation: "Direct capital subsidy paid directly into your bank account under the PM Surya Ghar: Muft Bijli Yojana by the Central Government.",
     practicalTip: "Planning figures: ₹30,000 for 1 kWp, ₹60,000 for 2 kWp, capped at ₹78,000 from 3 kWp. Confirm current amounts on the PM Surya Ghar portal.",
   },
+  rating: {
+    title: "Green Rating",
+    explanation: "A rating that works like LeetCode's contest rating. Everyone starts at 1500. Each week is a round: your points that week, weighed by proof, decide your place, and your place against what was expected moves your rating up or down. A week off leaves it where it is.",
+    practicalTip: "Beating households rated above you lifts you most. Approved photos and scanned bills count in full in every round.",
+  },
   points: {
     title: "LiFE Habit Points",
     explanation: `Points earned by ticking daily, weekly and one-time habits. Each can be claimed once per day, week or lifetime, and there is no daily limit. Leaderboards rank by a score that counts approved photos, things the app saw and scanned bills in full, and counts unchecked habits for much less.`,

@@ -15,7 +15,6 @@ export const footprintSchema = z.object({
 });
 
 /** What a household adds by hand for a month: cooking gas and travel. Electricity comes only from a bill. */
-export const householdMonthSchema = footprintSchema.omit({ electricityKwh: true, billAmountInr: true });
 
 const emailField = z.string().trim().toLowerCase().max(120, "Keep the email under 120 characters").email("Enter a valid email address");
 const passwordField = z.string().min(8, "Use at least 8 characters for the password").max(128, "Keep the password under 128 characters");
@@ -82,9 +81,16 @@ export const vendorSchema = z.object(vendorFields).refine((v) => v.phone || v.we
 
 /** A photo as a small JPEG data URL. The browser shrinks it first; this is the server's own limit and check. */
 export const MAX_PROOF_CHARS = 450_000;
+/** What the browser found in the original photo file (see photo-guard.ts). */
+export const forensicsSchema = z.object({
+  source: z.enum(["camera", "file"]),
+  ai: z.array(z.string().max(80)).max(20),
+  edited: z.array(z.string().max(80)).max(20),
+});
 export const proofSchema = z.object({
   image: z.string().max(MAX_PROOF_CHARS, "That photo is too large. Try again with a smaller one.").regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/, "Send the photo as a JPEG image."),
   fingerprint: z.string().regex(/^[0-9a-f]{16}$/).optional(),
+  forensics: forensicsSchema.optional(),
 });
 export const proofReviewSchema = z.object({ decision: z.enum(["approved", "rejected"]) });
 /** The km are read from the photo by the AI, so the household sends only the photo. */
@@ -138,35 +144,17 @@ export const registerCitizenSchema = z.object({
   email: emailField,
   password: passwordField,
   ...homeFields,
-  electricityKwh: footprintSchema.shape.electricityKwh,
-  billAmountInr: footprintSchema.shape.billAmountInr,
 });
 
 export const registerInstallerSchema = z.object({ email: emailField, password: passwordField, ...vendorFields }).refine((v) => v.phone || v.website, needsContact);
 
 export const demoLoginSchema = z.object({ key: z.enum(["patel", "desai", "installer", "admin"]) });
 
-const billNumber = (max: number, label: string) => z.coerce.number({ error: `${label} must be a number` }).min(0, `${label} cannot be negative`).max(max, `${label} looks too high`);
-
-/** A scanned bill as confirmed by the user. The server re-checks every number, so nothing here is trusted. */
-export const billSchema = z.object({
-  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a valid billing month"),
-  consumerNo: z.string().trim().min(8, "Enter the consumer number").max(30, "That consumer number is too long"),
-  previousReading: billNumber(100000000, "Previous reading"),
-  currentReading: billNumber(100000000, "Present reading"),
-  multiplier: z.preprocess((v) => (v === "" || v === null || v === undefined ? 1 : v), billNumber(1000, "Multiplier").refine((n) => n > 0, "Multiplier must be above zero")),
-  units: billNumber(100000, "Units"),
-  amountInr: z.preprocess((v) => (v === "" || v === null ? undefined : v), billNumber(500000, "Bill amount").optional()),
-  source: z.enum(["image", "pdf"]),
-});
-
 export const adminLoginSchema =z.object({ code: z.string().min(1, "Enter the access code").max(200) });
 
 export type FootprintBody = z.infer<typeof footprintSchema>;
-export type HouseholdMonthBody = z.infer<typeof householdMonthSchema>;
 export type OnboardingBody = z.infer<typeof onboardingSchema>;
 export type VendorBody = z.infer<typeof vendorSchema>;
-export type BillBody = z.infer<typeof billSchema>;
 export type AccountBody = z.infer<typeof accountSchema>;
 export type LoginBody = z.infer<typeof loginSchema>;
 export type HomeProfileBody = z.infer<typeof homeProfileSchema>;

@@ -49,7 +49,7 @@ export function SavedBills({ history }: { history: BillHistory }) {
           </p>
         )
       ) : (
-        <p className="muted" style={{ margin: "4px 0 8px", fontSize: "13px" }}>Add next month&apos;s bill to see what you saved.</p>
+        <p className="muted" style={{ margin: "4px 0 8px", fontSize: "13px" }}>TNPDCL bills every two months. Add your next bill to see what you saved.</p>
       )}
       <ul>
         {rows.map((r) => (
@@ -57,7 +57,10 @@ export function SavedBills({ history }: { history: BillHistory }) {
             <span className="sb-month">
               {r.official ? <BadgeCheck size={14} aria-label="Official TNPDCL bill" /> : <ScanLine size={14} aria-label="Scanned bill" />} {formatPeriod(r.period)}
             </span>
-            <span className="sb-units">{n(r.kwh)} units{r.inr ? ` · ₹${n(r.inr)}` : ""}</span>
+            <span className="sb-units">
+              {r.printed ? <>{n(r.printed.units)} units{r.printed.inr ? ` · ₹${n(r.printed.inr)}` : ""}{r.printed.days ? ` · ${r.printed.days} days` : ""}</> : <>{n(r.kwh)} units{r.inr ? ` · ₹${n(r.inr)}` : ""}</>}
+              <small>{r.printed && r.printed.units !== r.kwh ? `${n(r.kwh)} units a month · ` : ""}{n(r.kg)} kg CO₂ a month</small>
+            </span>
             {r.change ? <span className={`sb-change ${r.change.kwh <= 0 ? "down" : "up"}`}>{r.change.kwh <= 0 ? "−" : "+"}{n(r.change.pct)}%</span> : <span className="sb-change">first</span>}
           </li>
         ))}

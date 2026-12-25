@@ -27,11 +27,11 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
   rating: {
     title: "Green Rating",
     explanation: "A rating that works like LeetCode's contest rating. Everyone starts at 1500. Each week is a round: your points that week, weighed by proof, decide your place, and your place against what was expected moves your rating up or down. A week off leaves it where it is.",
-    practicalTip: "Beating households rated above you lifts you most. Approved photos and scanned bills count in full in every round.",
+    practicalTip: "Beating households rated above you lifts you most. Approved photos and official bills count in full in every round.",
   },
   points: {
     title: "LiFE Habit Points",
-    explanation: `Points earned by ticking daily, weekly and one-time habits. Each can be claimed once per day, week or lifetime, and there is no daily limit. Leaderboards rank by a score that counts approved photos, things the app saw and scanned bills in full, and counts unchecked habits for much less.`,
+    explanation: `Points earned by ticking daily, weekly and one-time habits. Each can be claimed once per day, week or lifetime, and there is no daily limit. Leaderboards rank by a score that counts approved photos, things the app saw and official bills in full, and counts unchecked habits for much less.`,
     practicalTip: "Points reflect daily effort; your actual carbon footprint is tracked from monthly utility bills.",
   },
   streak: {

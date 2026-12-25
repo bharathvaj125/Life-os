@@ -197,7 +197,7 @@ export function GameDeck({ rating, points, level, streak, week, pointsToday, dai
           <strong className="gd-title">{pointsToday} <small>pts today · goal {dailyGoal}</small></strong>
           <div className="gd-bar quota" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={quotaPct} aria-label="Progress to today's goal"><i style={{ width: `${quotaPct}%` }} /></div>
           <span className="gd-sub">
-            {left === 0 ? `Goal reached${pointsToday > dailyGoal ? `, plus ${pointsToday - dailyGoal} bonus` : ""}. There is no limit: keep going.` : waiting > 0 ? `${left} to reach today's goal. ${waiting} points are waiting to be claimed.` : `${left} to reach today's goal.`}
+            {left === 0 ? `Goal reached${pointsToday > dailyGoal ? `, plus ${pointsToday - dailyGoal} bonus` : ""}. There is no limit: keep going.` : waiting > 0 ? `${left} to reach today's goal. Up to ${waiting} more points in the actions below.` : `${left} to reach today's goal.`}
           </span>
         </div>
         {quests.length > 0 ? (

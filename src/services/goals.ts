@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/store";
 import { GoalsNotReady } from "@/lib/store/repository";
 import { addDays, istDate } from "@/lib/dates";
 import { HABIT_LABEL, HABIT_WEEKS, MAX_ACTIVE_GOALS, evaluateGoal, goalTitle, monthlyBill, suggestTarget, type GoalContext, type GoalView } from "@/lib/calculations/goals";
-import { tasksFor } from "@/features/gamification/tasks";
+import { latestMonthlyKwh, tasksFor } from "@/features/gamification/tasks";
 import { buildRatingBoard, summaryFor, tierResolver } from "./rating";
 
 const KINDS: GoalKind[] = ["units", "bill", "carbon", "habit", "rating", "solar"];
@@ -26,7 +26,7 @@ async function contextFor(user: User, now: Date): Promise<GoalContext> {
     householdSize: user.householdSize,
     equipment: user.equipment,
     roofAccess: user.roofAccess,
-    tasks: tasksFor(user.equipment, user.roofAccess),
+    tasks: tasksFor(user.equipment, user.roofAccess, latestMonthlyKwh(snapshots.filter((s) => s.userId === user.id))),
   };
 }
 

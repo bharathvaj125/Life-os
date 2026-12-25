@@ -5,17 +5,21 @@ import { ApiError } from "@/lib/api";
 import { getTask, getTaskFor, taskApplies, taskBlockReason } from "@/features/gamification/tasks";
 import { evaluateCompletion, impactKgOf, proofKeyFor, taskIdOfProofKey } from "@/lib/calculations/gamification";
 import { AUTO_APPROVE_MAX_KG, photoRoute } from "@/lib/calculations/photo-policy";
-import { hammingHex, SAME_PHOTO_BITS } from "@/lib/calculations/odometer";
 import { istDate, istHour } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import { isBlocked, recordFailure } from "@/lib/auth/rate-limit";
 import { completeTask } from "./actions";
 import { checkTaskPhoto } from "./ai";
+import { closestPicture, guardAgainstAi, LOOK_ALIKE_BITS, pictureHash, SAME_PICTURE_BITS, type PhotoForensics } from "./photo-guard";
 import { getTodayMaxTemp } from "./weather";
 
 /** What the household reads when the AI sends a photo back. */
 function sendBack(c: AiPhotoCheck): string {
-  const why = c.looksReused ? "This looks like a photo of a screen or a picture from the internet. Please take a photo of the real thing." : c.reason;
+  const why = c.aiMade
+    ? "This picture looks made or changed by AI or an editing app. Please take a real photo with the camera."
+    : c.looksReused
+      ? "This looks like a photo of a screen or a picture from the internet. Please take a photo of the real thing."
+      : c.reason;
   return `${why} (AI saw: ${c.seen}) Send another photo.`;
 }
 
@@ -24,7 +28,7 @@ function sendBack(c: AiPhotoCheck): string {
  * comes back with the reason. A person decides only when the AI is off, the photo looks like one sent before, or a
  * big claim is not a very sure match. Daily and weekly habits take a new photo each day or week.
  */
-export async function submitTaskProof(user: User, taskId: string, image: string, now: Date = new Date(), fingerprint?: string): Promise<{ id: string; status: "pending" | "approved"; points: number; seen?: string }> {
+export async function submitTaskProof(user: User, taskId: string, image: string, now: Date = new Date(), browserHash?: string, forensics?: PhotoForensics): Promise<{ id: string; status: "pending" | "approved"; points: number; seen?: string }> {
   const task = getTaskFor(taskId, user.equipment);
   if (!task) throw new ApiError(404, "That task does not exist.");
   if (!task.proof) throw new ApiError(400, "This task does not need a photo.");
@@ -40,9 +44,22 @@ export async function submitTaskProof(user: User, taskId: string, image: string,
   if (earlier.some((p) => p.userId === user.id && p.taskId === key && p.status === "pending")) throw new ApiError(409, "You already sent a photo for this. It is waiting for a person to check it.");
   const imageSha256 = createHash("sha256").update(image).digest("hex");
   if (earlier.some((p) => p.imageSha256 === imageSha256)) throw new ApiError(422, "This exact photo was sent before. Please take a new photo.");
-  // A look-alike (the same picture resized or re-saved) is not refused, since two honest photos of the same thing can
-  // look alike, but it is never approved automatically: a person decides.
-  const lookAlike = !!fingerprint && earlier.some((p) => p.fingerprint && hammingHex(p.fingerprint, fingerprint) <= SAME_PHOTO_BITS);
+  // No AI-made pictures: refused when the file says so. A photo touched by an editing app always goes to a person.
+  const { edited } = guardAgainstAi(image, forensics);
+  // Repeat photos, by picture hash, against every photo any home has sent:
+  // - the same picture again (re-saved, resized or cropped a little) is refused;
+  // - a photo very like one this home sent before comes back: one photo kept for every day is the usual cheat;
+  // - a photo very like another home's goes to a person.
+  const fingerprint = await pictureHash(image, browserHash);
+  const closest = closestPicture(fingerprint, earlier);
+  if (closest && closest.bits <= SAME_PICTURE_BITS) {
+    throw new ApiError(422, closest.item.userId === user.id ? `This is the same picture you sent on ${closest.item.createdAt.slice(0, 10)}. Please take a new photo today.` : "This picture matches a photo another home already sent. Please take your own photo.");
+  }
+  const mineLike = closest && closest.bits <= LOOK_ALIKE_BITS && closest.item.userId === user.id;
+  if (mineLike && task.cadence !== "once") {
+    throw new ApiError(422, `This looks almost the same as the photo you sent on ${closest.item.createdAt.slice(0, 10)}. Take today's photo from closer or from another side, so it is clearly new.`);
+  }
+  const lookAlike = (!!closest && closest.bits <= LOOK_ALIKE_BITS) || edited.length > 0;
   // Each photo check is a paid AI call, so a home can send at most 10 photos in 15 minutes.
   if (isBlocked(`ai-photo:${user.id}`, 10)) throw new ApiError(429, "You sent many photos just now. Please wait 15 minutes and try again.");
   recordFailure(`ai-photo:${user.id}`);
@@ -81,7 +98,7 @@ export async function listPendingProofs(): Promise<PendingProof[]> {
   return pending.flatMap((p) => {
     const user = byId.get(p.userId);
     const task = getTask(taskIdOfProofKey(p.taskId));
-    return user && task && p.image ? [{ id: p.id, taskTitle: task.title, points: task.points, displayName: user.displayName, pincode: user.pincode, image: p.image, createdAt: p.createdAt, aiCheck: p.aiCheck, lookAlike: !!p.fingerprint && all.some((o) => o.id !== p.id && o.fingerprint && hammingHex(o.fingerprint, p.fingerprint!) <= SAME_PHOTO_BITS) }] : [];
+    return user && task && p.image ? [{ id: p.id, taskTitle: task.title, points: task.points, displayName: user.displayName, pincode: user.pincode, image: p.image, createdAt: p.createdAt, aiCheck: p.aiCheck, lookAlike: (closestPicture(p.fingerprint, all.filter((o) => o.id !== p.id))?.bits ?? 64) <= LOOK_ALIKE_BITS }] : [];
   });
 }
 

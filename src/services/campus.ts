@@ -12,6 +12,7 @@ import { carbonPoints } from "@/lib/calculations/carbon-points";
 import { rankingScore } from "@/lib/calculations/ranking";
 import { attendeeKg, CAMPUS_ACTIONS, campusKg, COMMUTE_LABEL, COMMUTE_MISSIONS, getCampusAction, UNIT_LABEL } from "@/lib/campus/actions";
 import { hammingHex, SAME_PHOTO_BITS } from "@/lib/calculations/odometer";
+import { closestPicture, guardAgainstAi, pictureHash, SAME_PICTURE_BITS } from "./photo-guard";
 import { emailOnDomain, isPublicMailDomain, normaliseAishe } from "@/lib/campus/domain";
 import { codeFor, codeMatches, msUntilNextCode, windowOf } from "@/lib/campus/rotating-code";
 import { HONOR_WEIGHT, rankColleges, rankGroups, scoreStudents, spotCheckFailed, SPOT_CHECK_HOURS, SPOT_CHECK_ODDS, type CollegeRow, type GroupRow, type StudentScore } from "@/lib/campus/scoring";
@@ -418,14 +419,18 @@ export interface LogInput {
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /**
- * Refuses a campus photo that is an exact copy of one sent before. A look-alike (resized or re-saved) is still
- * accepted, because every campus photo goes to the coordinator anyway, who sees the warning next to it.
+ * Refuses a campus photo that is labelled as AI-made, or that is a copy of one sent before (also re-saved or resized).
+ * A look-alike is still accepted, because every campus photo goes to the coordinator anyway, who sees the warning.
  */
-async function photoHashes(image: string, fingerprint: string | undefined): Promise<{ imageSha256: string; fingerprint?: string }> {
+async function photoHashes(image: string, fromBrowser: string | undefined): Promise<{ imageSha256: string; fingerprint?: string }> {
+  guardAgainstAi(image);
   const imageSha256 = sha256(image);
   const earlier = await getRepository().listCampusLogs({});
   if (earlier.some((l) => l.imageSha256 === imageSha256)) throw new ApiError(422, "This exact photo was sent before. Please take a new photo.");
-  return { imageSha256, ...(fingerprint && /^[0-9a-f]{16}$/.test(fingerprint) ? { fingerprint } : {}) };
+  const fingerprint = await pictureHash(image, fromBrowser);
+  const closest = closestPicture(fingerprint, earlier);
+  if (closest && closest.bits <= SAME_PICTURE_BITS) throw new ApiError(422, "This picture matches a photo sent before. Please take a new photo.");
+  return { imageSha256, ...(fingerprint ? { fingerprint } : {}) };
 }
 
 export async function logCampusAction(user: User, input: LogInput, now: Date = new Date()): Promise<{ id: string; trust: CampusLog["trust"]; status: CampusLog["status"]; kg: number; points: number; spotCheck: boolean; created: boolean }> {

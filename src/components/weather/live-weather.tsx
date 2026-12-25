@@ -7,7 +7,7 @@ import { generateNudges, type Nudge } from "@/lib/calculations/nudges";
 import type { Weather } from "@/lib/calculations/weather";
 import { forecastUrl, parseForecast } from "@/lib/weather/open-meteo";
 import { placeForPincode } from "@/lib/weather/places";
-import type { Snapshot } from "@/types";
+import type { Equipment, RoofAccess, Snapshot } from "@/types";
 
 const WEATHER_NUDGE_IDS = new Set(["ac-setpoint", "mild-day", "sun-dry"]);
 
@@ -41,12 +41,15 @@ interface Props {
   serverWeather: Weather | null;
   /** Ids the server already produced, so nothing appears twice. */
   serverNudgeIds: string[];
+  /** What the home owns, so a tip about a dryer never reaches a home without one. */
+  equipment?: Equipment;
+  roofAccess?: RoofAccess;
 }
 
 /** Weather-driven tips computed in the browser, used only when the server had no forecast. */
-function useBrowserNudges({ weather, serverWeather, householdSize, snapshots, serverNudgeIds }: Pick<Props, "householdSize" | "snapshots" | "serverWeather" | "serverNudgeIds"> & { weather: Weather | null }): Nudge[] {
+function useBrowserNudges({ weather, serverWeather, householdSize, snapshots, serverNudgeIds, equipment, roofAccess }: Pick<Props, "householdSize" | "snapshots" | "serverWeather" | "serverNudgeIds" | "equipment" | "roofAccess"> & { weather: Weather | null }): Nudge[] {
   if (serverWeather || !weather) return [];
-  return generateNudges({ householdSize, snapshots, now: new Date(), weather }).filter((n) => WEATHER_NUDGE_IDS.has(n.id) && !serverNudgeIds.includes(n.id));
+  return generateNudges({ householdSize, snapshots, now: new Date(), weather, equipment, roofAccess }).filter((n) => WEATHER_NUDGE_IDS.has(n.id) && !serverNudgeIds.includes(n.id));
 }
 
 /** Dashboard: the weather card, plus any weather tips the server could not make. */

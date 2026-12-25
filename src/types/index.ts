@@ -224,8 +224,12 @@ export interface BillProof {
   multiplier: number;
   units: number;
   amountInr?: number;
-  /** "image" and "pdf": read on the user's device. "tnpdcl": an official TNPDCL bill PDF, read and checked on the server. */
-  source: "image" | "pdf" | "tnpdcl";
+  /**
+   * "image" and "pdf": read on the user's device (older bills; the scanner is gone). "tnpdcl": an official TNPDCL bill
+   * PDF, read and checked on the server. "discom": an Andhra Pradesh DISCOM page opened in the app, read and checked
+   * on the server.
+   */
+  source: "image" | "pdf" | "tnpdcl" | "discom";
   /** Extra facts for official bills. */
   details?: OfficialBillDetails;
   createdAt: string;
@@ -233,7 +237,7 @@ export interface BillProof {
 
 /** What we keep from an official bill PDF. Never the PDF, the name or the address. */
 export interface OfficialBillDetails {
-  issuer: "TNPDCL";
+  issuer: "TNPDCL" | "APSPDCL" | "APCPDCL" | "APEPDCL";
   invoiceNo: string;
   billingCycle: "bi-monthly" | "monthly" | "unknown";
   periodFrom: string;
@@ -265,6 +269,8 @@ export interface AiPhotoCheck {
   seen: string;
   reason: string;
   looksReused: boolean;
+  /** Looks made or changed by AI or editing software (absent on checks saved before this existed). */
+  aiMade?: boolean;
   detail?: string;
   model: string;
   checkedAt: string;

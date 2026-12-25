@@ -24,7 +24,7 @@ export function WeatherCard({ weather }: { weather: Weather | null }) {
       badge={<span className={`chip${tone === "hot" ? " warn" : ""}`}>{label}</span>}
     >
       <section className="stats" aria-label="Today's weather" style={{ marginBottom: "14px" }}>
-        <Stat label="Now" value={`${Math.round(weather.tempC)} °C`} note={`Feels like ${Math.round(weather.feelsLikeC)} °C · ${weather.cloudPct}% cloud`} />
+        <Stat label="Now" value={`${Math.round(weather.tempC)} °C`} note={`Feels like ${Math.round(weather.feelsLikeC)} °C · ${weather.cloudPct}% cloud right now`} />
         <Stat label="Today's high" value={`${Math.round(weather.today.maxC)} °C`} />
         <Stat label="Sunshine today" value={`${weather.today.sunshineHours} h`} note="Forecast hours of direct sun" />
         <Stat label="Solar radiation" value={`${weather.today.radiationKwhM2} kWh/m²`} note="Daily total on a flat surface" />

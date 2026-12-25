@@ -124,7 +124,7 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             defaultValue={defaultMonthlyKwh}
             required
             placeholder="e.g. 250"
-            hint="Units per month. A TNPDCL bill covers two months, so halve it."
+            hint={defaultMonthlyKwh ? "Filled in from your latest bill. A TNPDCL bill covers two months, so this is half of it." : "Units per month. A TNPDCL bill covers two months, so halve it."}
           />
         </div>
 

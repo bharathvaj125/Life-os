@@ -27,8 +27,6 @@ interface Form {
   homeType: HomeType | "";
   ownership: Ownership | "";
   roofAccess: RoofAccess | "";
-  electricityKwh: string;
-  billAmountInr: string;
   equipment: Equipment;
   // installer
   businessName: string;
@@ -41,7 +39,7 @@ interface Form {
 }
 
 const START: Form = {
-  displayName: "", email: "", password: "", pincode: "", householdSize: "4", homeType: "", ownership: "", roofAccess: "", electricityKwh: "", billAmountInr: "", equipment: EMPTY_EQUIPMENT,
+  displayName: "", email: "", password: "", pincode: "", householdSize: "4", homeType: "", ownership: "", roofAccess: "", equipment: EMPTY_EQUIPMENT,
   businessName: "", city: "", businessPincode: "", services: [], phone: "", website: "", empanelmentClaim: "",
 };
 
@@ -89,8 +87,6 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
               ownership: form.ownership,
               roofAccess: form.roofAccess,
               equipment: form.equipment,
-              electricityKwh: form.electricityKwh,
-              billAmountInr: form.billAmountInr,
             });
     await run(call, (data) => router.push(data.home));
   }
@@ -163,7 +159,7 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
       {kind === "citizen" && step === 1 ? (
         <form className="form" onSubmit={(e) => (form.homeType && form.ownership && form.roofAccess ? next(e) : e.preventDefault())} style={{ maxWidth: "none" }}>
           <div className="form-grid">
-            <Field label="PIN code" name="pincode" value={form.pincode} onChange={(e) => set({ pincode: e.target.value })} inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} required placeholder="e.g. 380015" hint="Connects you to local goals and today's weather." />
+            <Field label="PIN code" name="pincode" value={form.pincode} onChange={(e) => set({ pincode: e.target.value })} inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} required placeholder="e.g. 600040" hint="Connects you to local goals and today's weather." />
             <Field label="People in your household" name="householdSize" type="number" min={1} max={20} value={form.householdSize} onChange={(e) => set({ householdSize: e.target.value })} required />
           </div>
           <Choice label="Type of home" options={HOME_TYPES} value={form.homeType} onPick={(v) => set({ homeType: v })} />
@@ -177,11 +173,13 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
       {/* ---------- Household: bill ---------- */}
       {kind === "citizen" && step === 2 ? (
         <form className="form" onSubmit={next} style={{ maxWidth: "none" }}>
-          <p className="muted" style={{ margin: 0 }}>Last month&apos;s electricity bill gives us your starting footprint. You can add more months later.</p>
-          <div className="form-grid">
-            <Field label="Electricity units (kWh)" name="electricityKwh" type="number" min={1} step="any" value={form.electricityKwh} onChange={(e) => set({ electricityKwh: e.target.value })} required placeholder="e.g. 282" hint="Printed as Units or kWh on your bill." />
-            <Field label="Bill amount (₹, optional)" name="billAmountInr" type="number" min={0} step="any" value={form.billAmountInr} onChange={(e) => set({ billAmountInr: e.target.value })} placeholder="e.g. 1930" hint="Lets us show savings in rupees at your own rate." />
-          </div>
+          <p className="muted" style={{ margin: 0 }}>Nothing to type here. Right after you sign up, you get your bill straight from TNPDCL and it sets your starting footprint.</p>
+          <ol className="bill-next">
+            <li><strong>Open TNPDCL Quick Pay</strong> from the next screen. Enter your service connection number and the CAPTCHA.</li>
+            <li><strong>Download the bill PDF</strong> and upload it as it is. In the Android app this is one step.</li>
+            <li><strong>See your footprint:</strong> the units, the kg of CO₂ they make, and the rupees, from the official bill.</li>
+          </ol>
+          <p className="muted" style={{ margin: 0, fontSize: "13.5px" }}>In Andhra Pradesh? Open your DISCOM&apos;s page (APSPDCL, APCPDCL or APEPDCL) in the LiFE-OS app instead.</p>
           <Actions step={step} back={back} />
         </form>
       ) : null}
@@ -231,9 +229,9 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
             {kind === "citizen" ? (
               <>
                 <li><span>Name</span><strong>{form.displayName}</strong></li>
-                <li><span>Home</span><strong>{HOME_TYPES.find((h) => h.value === form.homeType)?.label} · {OWNERSHIP_OPTIONS.find((o) => o.value === form.ownership)?.label.toLowerCase()} · PIN {form.pincode} · {form.householdSize} people</strong></li>
+                <li><span>Home</span><strong>{HOME_TYPES.find((h) => h.value === form.homeType)?.label} · {form.ownership === "tenant" ? "Rented" : "Owned"} · PIN {form.pincode} · {form.householdSize} people</strong></li>
                 <li><span>Roof</span><strong>{ROOF_OPTIONS.find((r) => r.value === form.roofAccess)?.label}</strong></li>
-                <li><span>Last bill</span><strong>{form.electricityKwh} kWh{form.billAmountInr ? ` · ₹${form.billAmountInr}` : ""}</strong></li>
+                <li><span>Bill</span><strong>Next: get it from TNPDCL (nothing to type)</strong></li>
                 <li><span>Equipment</span><strong>{describeEquipment(form.equipment).join(", ") || "None selected"}</strong></li>
               </>
             ) : (

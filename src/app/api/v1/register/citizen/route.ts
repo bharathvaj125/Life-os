@@ -1,12 +1,11 @@
 import { endAdminSession, startUserSession } from "@/lib/auth/session";
-import { homeFor } from "@/lib/auth/viewer";
 import { ApiError, clientAddress, handle, parseBody } from "@/lib/api";
 import { MAX_REGISTRATIONS, isBlocked, recordFailure } from "@/lib/auth/rate-limit";
 import { registerCitizenSchema } from "@/lib/validation";
 import { registerCitizen } from "@/services/register";
 import { endGoogleSignup, withGoogleAccount } from "@/services/google-account";
 
-/** Household registration: account, home profile, equipment and first bill in one step, then signed in. */
+/** Household registration: account, home profile and equipment in one step, then signed in. The first bill comes next, from TNPDCL. */
 export async function POST(request: Request) {
   return handle(async () => {
     const key = `register:${clientAddress(request)}`;
@@ -16,6 +15,6 @@ export async function POST(request: Request) {
     await endGoogleSignup();
     await endAdminSession();
     await startUserSession(user.id);
-    return { id: user.id, displayName: user.displayName, role: user.role, home: homeFor(user.role) };
+    return { id: user.id, displayName: user.displayName, role: user.role, home: "/footprint#bill" };
   }, 201);
 }

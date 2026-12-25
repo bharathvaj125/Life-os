@@ -265,7 +265,7 @@ export default async function DashboardPage() {
       {progress.points > 0 ? <ShareCard firstName={firstName} points={progress.points} kgAvoided={progress.kgAvoided} streak={progress.streak.current} level={progress.level.name} /> : null}
 
       <div style={{ marginBottom: "24px" }}>
-        <LiveWeather pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} />
+        <LiveWeather pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} equipment={user.equipment} roofAccess={user.roofAccess} />
       </div>
 
       <WhatIfCard acCount={user.equipment?.acCount ?? 0} hasGeyser={user.equipment?.geyser ?? false} baseline={latest ? { kwh: latest.electricityKwh, billInr: latest.billAmountInr } : undefined} />

@@ -21,4 +21,10 @@ describe("bill history", () => {
   it("needs two bills before it shows a saving", () => {
     expect(billHistory([snap("2026-10", 200)], new Map([["2026-10", { official: true }]])).saved).toBeNull();
   });
+
+  it("keeps what the bill printed, and the CO₂ a month", () => {
+    const h = billHistory([snap("2026-11", 15.8, 230)], new Map([["2026-11", { official: true, units: 31, amountInr: 452, days: 59 }]]));
+    expect(h.rows[0].printed).toEqual({ units: 31, inr: 452, days: 59 });
+    expect(h.rows[0].kg).toBe(11.2);
+  });
 });

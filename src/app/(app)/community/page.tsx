@@ -123,9 +123,9 @@ export default async function CommunityPage() {
         <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
           <span style={{ fontSize: "16px" }}>🟡</span>
           <div>
-            <strong style={{ fontSize: "13px", color: "var(--forest-900)" }}>Bill-scanned:</strong>
+            <strong style={{ fontSize: "13px", color: "var(--forest-900)" }}>Bill-checked:</strong>
             <div style={{ fontSize: "12px", color: "var(--muted-text)" }}>
-              A bill photo or PDF was read on the device: the meter readings add up to the billed units and the same bill is not used by anyone else. Proves consistency, not that the bill is genuine.
+              The official bill came from the electricity company itself (a TNPDCL bill PDF, or an Andhra Pradesh DISCOM page opened in the app) and was checked on the server: the readings add up and no other account uses the same bill.
             </div>
           </div>
         </div>

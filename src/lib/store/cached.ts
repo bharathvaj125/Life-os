@@ -10,6 +10,7 @@ const READS = new Set<keyof Repository>([
   "getCredentials",
   "listSnapshots",
   "listCompletions",
+  "listLpgRefills",
   "listChallenges",
   "listMemberships",
   "listBillProofs",

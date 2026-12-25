@@ -126,7 +126,7 @@ export function greenPoints(cards: RewardCard[], completions: (Pick<Completion, 
     else {
       const task = getTask(c.taskId);
       // One-time upgrades count their first-year cut; a habit counts only once it was proved with a checked photo.
-      if (task?.proof && task.cadence === "once") photoKg += impactKgOf(task);
+      if (task?.proof && task.cadence === "once") photoKg += c.impactKg > 0 ? Math.min(c.impactKg, impactKgOf(task)) : impactKgOf(task);
       else if (task?.proof && c.completedOn && c.completedOn >= PHOTO_HABITS_FROM) photoKg += Math.max(0, c.impactKg);
     }
   }

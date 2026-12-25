@@ -14,6 +14,8 @@ import { tnBimonthlyBill } from "./tn-tariff";
  *    we use far less to stay safe).
  *  - Petrol: about ₹101 a litre in Tamil Nadu; a scooter does about 45 km a litre and a car about 15.
  * Rupees are what the home's own TNPDCL bill would drop by, which is zero while it is inside the free units.
+ * No change is counted for more than a fixed share of the home's own units (SHARE_CAP), so a small home never sees
+ * a cut bigger than its whole bill.
  */
 export interface Cut {
   id: string;
@@ -42,6 +44,9 @@ export interface CutInput {
 }
 
 const PETROL_INR_PER_L = 101;
+
+/** The most of a home's yearly units one change is counted for. Fans, the geyser and lights are each only part of a bill. */
+export const SHARE_CAP = { fans: 0.3, ac: 0.1, waterHeater: 0.25, lights: 0.15, standby: 0.05 } as const;
 const G = EMISSION_FACTORS.electricityKgPerKwh;
 
 export function bestCuts(input: CutInput): Cut[] {
@@ -52,6 +57,9 @@ export function bestCuts(input: CutInput): Cut[] {
   const billSaving = (kwhYear: number) => Math.round(6 * (tnBimonthlyBill(twoMonth).payable - tnBimonthlyBill(Math.max(0, twoMonth - kwhYear / 6)).payable));
   const cuts: Cut[] = [];
   const add = (c: Omit<Cut, "greenPoints">) => cuts.push({ ...c, kgPerYear: Math.round(c.kgPerYear), greenPoints: carbonPoints(c.kgPerYear) });
+  const yearKwh = Math.max(0, input.monthlyKwh * 12);
+  /** The modelled units, held to a share of this home's own yearly units when the bill is known. */
+  const fit = (kwh: number, share: number) => (yearKwh > 0 && kwh > yearKwh * share ? { kwh: yearKwh * share, note: ` Held to ${Math.round(share * 100)}% of your ${Math.round(yearKwh)} units a year, so it is never more than your home uses.` } : { kwh, note: "" });
 
   if (!has("rooftopSolar", false) && input.roofAccess !== "none" && input.monthlyKwh > 0) {
     const s = estimateSolar({ roofAreaM2: input.roofAccess === "shared" ? 25 : 40, monthlyKwh: input.monthlyKwh, shade: "none" });
@@ -68,25 +76,25 @@ export function bestCuts(input: CutInput): Cut[] {
   }
 
   const fans = Math.min(4, Math.max(2, input.householdSize));
-  const fanKwh = fans * 0.045 * 12 * 330;
-  add({ id: "bldc-fans", title: `Swap ${fans} ceiling fans for BLDC fans`, kind: "buy", taskId: "bldc-fan", how: "Replace the fans that run longest first. Buy BEE 5-star BLDC models.", kgPerYear: fanKwh * G, inrPerYear: billSaving(fanKwh), upfrontInr: { low: fans * 2800, high: fans * 4000 }, assumption: `${fans} fans, 45 W saved each, 12 hours a day, 330 days a year.` });
+  const fan = fit(fans * 0.045 * 12 * 330, SHARE_CAP.fans);
+  add({ id: "bldc-fans", title: `Swap ${fans} ceiling fans for BLDC fans`, kind: "buy", taskId: "bldc-fan", how: "Replace the fans that run longest first. Buy BEE 5-star BLDC models.", kgPerYear: fan.kwh * G, inrPerYear: billSaving(fan.kwh), upfrontInr: { low: fans * 2800, high: fans * 4000 }, assumption: `${fans} fans, 45 W saved each, 12 hours a day, 330 days a year.${fan.note}` });
 
   const acs = has("acCount", 0);
   if (acs > 0) {
-    const acKwh = acs * 1.1 * 8 * 200 * 0.12;
-    add({ id: "ac-24", title: "Keep the AC at 24–26 °C", kind: "habit", taskId: "ac-setpoint", how: "Set it to 24 °C or warmer and use the fan with it. Close curtains on the sunny side.", kgPerYear: acKwh * G, inrPerYear: billSaving(acKwh), upfrontInr: null, assumption: `${acs} AC${acs > 1 ? "s" : ""}, 1.1 kW, 8 hours a night, 200 nights, 2 °C warmer at 6% a degree.` });
+    const ac = fit(acs * 1.1 * 8 * 200 * 0.12, SHARE_CAP.ac);
+    add({ id: "ac-24", title: "Keep the AC at 24–26 °C", kind: "habit", taskId: "ac-setpoint", how: "Set it to 24 °C or warmer and use the fan with it. Close curtains on the sunny side.", kgPerYear: ac.kwh * G, inrPerYear: billSaving(ac.kwh), upfrontInr: null, assumption: `${acs} AC${acs > 1 ? "s" : ""}, 1.1 kW, 8 hours a night, 200 nights, 2 °C warmer at 6% a degree.${ac.note}` });
   }
 
   if (has("geyser", false)) {
-    const swhKwh = 2 * 1 * 330 * 0.8;
-    add({ id: "solar-water-heater", title: "Solar water heater instead of the geyser", kind: "buy", taskId: "solar-water-heater", how: "A 100-litre heater suits 3 to 4 people. Keep the geyser only for cloudy days.", kgPerYear: swhKwh * G, inrPerYear: billSaving(swhKwh), upfrontInr: { low: 18000, high: 26000 }, assumption: "A 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun." });
+    const swh = fit(2 * 1 * 330 * 0.8, SHARE_CAP.waterHeater);
+    add({ id: "solar-water-heater", title: "Solar water heater instead of the geyser", kind: "buy", taskId: "solar-water-heater", how: "A 100-litre heater suits 3 to 4 people. Keep the geyser only for cloudy days.", kgPerYear: swh.kwh * G, inrPerYear: billSaving(swh.kwh), upfrontInr: { low: 18000, high: 26000 }, assumption: `A 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun.${swh.note}` });
   }
 
-  const ledKwh = 4 * 0.025 * 6 * 365;
-  add({ id: "led", title: "LED bulbs and tubes in the main rooms", kind: "buy", taskId: "led-swap", how: "Swap old tubes and CFLs in the rooms you use most.", kgPerYear: ledKwh * G, inrPerYear: billSaving(ledKwh), upfrontInr: { low: 600, high: 1200 }, assumption: "4 lights, 25 W saved each, 6 hours a day." });
+  const led = fit(4 * 0.025 * 6 * 365, SHARE_CAP.lights);
+  add({ id: "led", title: "LED bulbs and tubes in the main rooms", kind: "buy", taskId: "led-swap", how: "Swap old tubes and CFLs in the rooms you use most.", kgPerYear: led.kwh * G, inrPerYear: billSaving(led.kwh), upfrontInr: { low: 600, high: 1200 }, assumption: `4 lights, 25 W saved each, 6 hours a day.${led.note}` });
 
-  const standbyKwh = 0.015 * 20 * 365;
-  add({ id: "standby", title: "Switch off standby at the socket", kind: "habit", taskId: "standby-off", how: "TV, set-top box, chargers: one switch at night.", kgPerYear: standbyKwh * G, inrPerYear: billSaving(standbyKwh), upfrontInr: null, assumption: "15 W of standby for 20 hours a day." });
+  const standby = fit(0.015 * 20 * 365, SHARE_CAP.standby);
+  add({ id: "standby", title: "Switch off standby at the socket", kind: "habit", taskId: "standby-off", how: "TV, set-top box, chargers: one switch at night.", kgPerYear: standby.kwh * G, inrPerYear: billSaving(standby.kwh), upfrontInr: null, assumption: `15 W of standby for 20 hours a day.${standby.note}` });
 
   if (has("petrolTwoWheeler", input.bikeKm > 0) && input.bikeKm > 0) {
     const km = input.bikeKm * 12;

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -29,6 +30,8 @@ class MainActivity : Activity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     /** A location request from the page, waiting for the person to answer Android's permission prompt. */
     private var pendingLocation: Pair<String, GeolocationPermissions.Callback>? = null
+    /** A camera request from the page (proof photos), waiting for the person to answer Android's permission prompt. */
+    private var pendingCamera: PermissionRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,8 +66,21 @@ class MainActivity : Activity() {
             }
         }
 
-        // Photo and file pickers, used by the bill scanner and the photo proofs.
+        // The live camera for proof photos, location for the maps, and the file picker for bill PDFs.
         web.webChromeClient = object : WebChromeClient() {
+            // Proof photos are taken with the live camera in the page (never from the gallery). Only LiFE-OS pages
+            // may ask, and only for the camera.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val camera = PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                    if (!Config.isAppUrl(request.origin) || !request.resources.contains(camera)) return@runOnUiThread request.deny()
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return@runOnUiThread request.grant(arrayOf(camera))
+                    pendingCamera?.deny()
+                    pendingCamera = request
+                    requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+                }
+            }
+
             // "Use my location" on the solar map and the vendor map. Only LiFE-OS pages may ask.
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
                 if (!Config.isAppUrl(Uri.parse(origin))) return callback.invoke(origin, false, false)
@@ -87,8 +103,10 @@ class MainActivity : Activity() {
         }
 
         val signIn = googleFinishUrl(intent)
+        val shared = takeSharedIntent(intent)
         when {
             signIn != null -> web.loadUrl(signIn)
+            shared -> web.loadUrl(Config.APP_URL.trimEnd('/') + "/footprint#lpg")
             savedInstanceState != null -> web.restoreState(savedInstanceState)
             else -> web.loadUrl(Config.APP_URL)
         }
@@ -100,6 +118,12 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_CAMERA) {
+            val request = pendingCamera ?: return
+            pendingCamera = null
+            if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request.deny()
+            return
+        }
         if (requestCode != REQ_LOCATION) return
         val (origin, callback) = pendingLocation ?: return
         pendingLocation = null
@@ -131,6 +155,21 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         googleFinishUrl(intent)?.let { web.loadUrl(it) }
+        if (takeSharedIntent(intent)) {
+            val onFootprint = Config.isAppUrl(Uri.parse(web.url ?: "")) && Uri.parse(web.url ?: "").path?.startsWith("/footprint") == true
+            if (onFootprint) web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-shared-text'))", null)
+            else web.loadUrl(Config.APP_URL.trimEnd('/') + "/footprint#lpg")
+        }
+    }
+
+    /** A gas refill SMS shared from the Messages app ("Share" → LiFE-OS). Kept in memory until the page takes it. */
+    private fun takeSharedIntent(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return false
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        if (text.isEmpty()) return false
+        SharedText.put(text)
+        intent.action = null // handled once, not again after a screen rotation
+        return true
     }
 
     private fun googleFinishUrl(intent: Intent?): String? {
@@ -168,6 +207,25 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun takeBill(): String = BillHandoff.takeJson()
 
+        /** Opens an Andhra Pradesh DISCOM page by key (see Config.AP_PAGES). */
+        @JavascriptInterface
+        fun openApPage(key: String) {
+            if (Config.AP_PAGES[key] == null) return
+            runOnUiThread {
+                if (Config.isAppUrl(Uri.parse(web.url ?: ""))) {
+                    startActivityForResult(Intent(this@MainActivity, MeterPortalActivity::class.java).putExtra(MeterPortalActivity.EXTRA_PAGE, key), REQ_METER)
+                }
+            }
+        }
+
+        /** The DISCOM page the household chose to send, as JSON, or "". */
+        @JavascriptInterface
+        fun takeMeterPage(): String = MeterHandoff.takeJson()
+
+        /** Text shared into the app (a gas refill SMS), or "". */
+        @JavascriptInterface
+        fun takeSharedText(): String = SharedText.take()
+
         /**
          * Google does not allow its sign-in inside an app's WebView, so it runs in the phone's browser. When it
          * finishes, the browser opens lifeos://google-signin and the app signs in with that ticket.
@@ -187,6 +245,11 @@ class MainActivity : Activity() {
             REQ_FILE -> {
                 fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
                 fileCallback = null
+            }
+            REQ_METER -> if (resultCode == RESULT_OK && MeterHandoff.has()) {
+                val onFootprint = Uri.parse(web.url ?: "").path?.startsWith("/footprint") == true
+                if (onFootprint) web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-meter-page'))", null)
+                else web.loadUrl(Config.APP_URL.trimEnd('/') + "/footprint#bill")
             }
             REQ_PORTAL -> if (resultCode == RESULT_OK && BillHandoff.hasBill()) {
                 val onFootprint = Uri.parse(web.url ?: "").path?.startsWith("/footprint") == true
@@ -214,6 +277,8 @@ class MainActivity : Activity() {
         private const val REQ_FILE = 1
         private const val REQ_PORTAL = 2
         private const val REQ_LOCATION = 3
+        private const val REQ_CAMERA = 4
+        private const val REQ_METER = 5
         private val RETRY_ERRORS = setOf(
             WebViewClient.ERROR_HOST_LOOKUP, WebViewClient.ERROR_CONNECT, WebViewClient.ERROR_TIMEOUT,
             WebViewClient.ERROR_IO, WebViewClient.ERROR_UNKNOWN,

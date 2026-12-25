@@ -17,7 +17,7 @@ const CATALOGUE: Task[] = [
   { id: "transit-day", title: "Leave the car at home for a day", description: "Use the bus, metro, a shared ride or walk.", category: "mobility", cadence: "weekly", points: 25, kwhSaved: 0, kgSaved: 1.4, assumption: "A 10 km trip by public transport instead of by car.", proof: "photo", photo: "Today's bus, metro or train ticket, or you on board." },
   { id: "pressure-cook", title: "Use a pressure cooker for a meal", description: "Dal, rice or vegetables in a pressure cooker.", category: "cooking", cadence: "daily", points: 10, kwhSaved: 0, kgSaved: 0.15, assumption: "About 0.05 kg less LPG per meal.", proof: "photo", photo: "The pressure cooker on your stove." },
   { id: "join-challenge", title: "Join a community challenge", description: "Pick a goal on the Community page.", category: "community", cadence: "once", points: 20, kwhSaved: 0, kgSaved: 0, assumption: "Participation only, no saving claimed." },
-  { id: "solar-estimate", title: "Check what rooftop solar could do for you", description: "Run the estimate on the Resources page.", category: "community", cadence: "once", points: 20, kwhSaved: 0, kgSaved: 0, assumption: "Learning step, no saving claimed." },
+  { id: "solar-estimate", title: "Check what rooftop solar could do for you", description: "Run the estimate on the Solar page.", category: "community", cadence: "once", points: 20, kwhSaved: 0, kgSaved: 0, assumption: "Learning step, no saving claimed." },
   { id: "ev-night-charge", title: "Charge your EV outside 6–10 PM", description: "Plug in after 10 PM or before 6 PM this week.", category: "mobility", cadence: "weekly", points: 20, kwhSaved: 0, kgSaved: 0, assumption: "Moves load off the evening peak but does not cut units, so no saving is claimed.", proof: "photo", photo: "Your EV plugged in, sent outside 6–10 PM." },
   { id: "pump-midday", title: "Run the water pump at midday", description: "Fill the tank between 10 AM and 3 PM instead of the evening.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0, kgSaved: 0, assumption: "Eases the evening peak and suits solar hours. No unit saving is claimed.", window: { fromHour: 10, toHour: 15 }, proof: "photo", photo: "The water pump switch on, between 10 AM and 3 PM." },
   { id: "solar-selfuse", title: "Use your own solar power", description: "Run the washing machine or other heavy loads between 10 AM and 3 PM.", category: "energy", cadence: "daily", points: 15, kwhSaved: 0, kgSaved: 0, assumption: "Uses your own generation directly. No saving is claimed beyond what your meter shows.", window: { fromHour: 10, toHour: 15 }, proof: "photo", photo: "Your solar inverter screen showing power while a heavy load runs." },
@@ -75,13 +75,43 @@ export function personaliseTask(task: Task, equipment: Equipment | undefined): T
   return { ...task, title: "Leave your vehicle at home for a day", description: "Use the bus, metro, a shared ride, cycle or walk instead.", kgSaved: 0.2, points: carbonPoints(0.2), assumption: "A 10 km trip by public transport instead of by a petrol two-wheeler, counted at the smaller figure because we do not know your vehicle." };
 }
 
+/**
+ * The most of a home's own yearly units one upgrade is counted for. The catalogue figures are for an ordinary home;
+ * a home that uses 30 units a month cannot save 528 units a year with a solar water heater, so its points follow its
+ * bill instead. Rooftop solar can cover a whole bill, so it is held to the bill itself.
+ */
+export const HOME_SHARE: Record<string, number> = { "led-swap": 0.15, "bee-appliance": 0.2, "bldc-fan": 0.15, "solar-water-heater": 0.25, "solar-installed": 1 };
+
+/** A one-time upgrade held to what this home's own bill allows. Unknown units (no bill yet) keep the catalogue figure. */
+export function fitTaskToHome(task: Task, monthlyKwh?: number): Task {
+  const share = HOME_SHARE[task.id];
+  if (task.cadence !== "once" || share === undefined || !monthlyKwh || monthlyKwh <= 0) return task;
+  const yearKwh = monthlyKwh * 12;
+  const cap = Math.round(yearKwh * share);
+  if (task.kwhSaved <= cap) return task;
+  return {
+    ...task,
+    kwhSaved: cap,
+    points: carbonPoints(kgOf({ kwhSaved: cap, kgSaved: task.kgSaved })),
+    assumption: `${task.assumption} Your bill shows about ${Math.round(yearKwh)} units a year, so this counts ${cap} units (${Math.round(share * 100)}% of them).`,
+  };
+}
+
+/** Units a month from the home's newest month, or undefined before the first bill. */
+export function latestMonthlyKwh(snapshots: readonly { period: string; electricityKwh: number }[]): number | undefined {
+  let best: { period: string; electricityKwh: number } | undefined;
+  for (const s of snapshots) if (!best || s.period > best.period) best = s;
+  return best && best.electricityKwh > 0 ? best.electricityKwh : undefined;
+}
+
 /** The task as this home sees it, or undefined. Use this wherever a title or a saving is shown or awarded. */
-export const getTaskFor = (id: string, equipment: Equipment | undefined): Task | undefined => {
+export const getTaskFor = (id: string, equipment: Equipment | undefined, monthlyKwh?: number): Task | undefined => {
   const t = getTask(id);
-  return t ? personaliseTask(t, equipment) : undefined;
+  return t ? fitTaskToHome(personaliseTask(t, equipment), monthlyKwh) : undefined;
 };
 
-export const tasksFor = (equipment: Equipment | undefined, roof?: RoofAccess): Task[] => TASKS.filter((t) => taskApplies(t, equipment, roof)).map((t) => personaliseTask(t, equipment));
+export const tasksFor = (equipment: Equipment | undefined, roof?: RoofAccess, monthlyKwh?: number): Task[] =>
+  TASKS.filter((t) => taskApplies(t, equipment, roof)).map((t) => fitTaskToHome(personaliseTask(t, equipment), monthlyKwh));
 
 /** Tasks about moving load out of the evening peak: their photo must be taken outside 6–10 PM. */
 const OFF_PEAK_TASKS = new Set(["peak-shift", "ev-night-charge"]);

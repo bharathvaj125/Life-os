@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Completion, Task, TaskProof, TaskProofStatus, User } from "@/types";
-import { getTaskFor, taskApplies, taskBlockReason, tasksFor } from "@/features/gamification/tasks";
+import { getTaskFor, latestMonthlyKwh, taskApplies, taskBlockReason, tasksFor } from "@/features/gamification/tasks";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { generateNudges } from "@/lib/calculations/nudges";
 import { DAILY_GOAL_POINTS, computeStreak, dedupeKeyFor, evaluateCompletion, levelFor, proofKeyFor } from "@/lib/calculations/gamification";
@@ -45,7 +45,7 @@ export async function getActionsView(user: User, now: Date = new Date()) {
   // The forecast Open-Meteo gave us, or failing that a second provider, so the AC rule can apply even when Open-Meteo refuses our server.
   const maxC = weather ? weather.today.maxC : await getTodayMaxTemp(user.pincode);
   const hour = istHour(now);
-  const tasks: TaskView[] = tasksFor(user.equipment, user.roofAccess).map((t) => ({ ...t, doneInWindow: done.has(dedupeKeyFor(t, today)), blockedReason: taskBlockReason(t, { hour, maxC }), proofStatus: latestProofStatus(proofs, proofKeyFor(t, today)) }));
+  const tasks: TaskView[] = tasksFor(user.equipment, user.roofAccess, latestMonthlyKwh(snapshots)).map((t) => ({ ...t, doneInWindow: done.has(dedupeKeyFor(t, today)), blockedReason: taskBlockReason(t, { hour, maxC }), proofStatus: latestProofStatus(proofs, proofKeyFor(t, today)) }));
   return { nudges: generateNudges({ householdSize: user.householdSize, snapshots, now, weather, equipment: user.equipment, roofAccess: user.roofAccess }), tasks, progress, weather, snapshots };
 }
 
@@ -60,7 +60,8 @@ function latestProofStatus(proofs: TaskProof[], key: string): TaskProofStatus | 
  * directly; every other task is awarded when its photo is approved, which calls this with `approvedProof`.
  */
 export async function completeTask(user: User, taskId: string, now: Date = new Date(), opts: { approvedProof?: boolean } = {}): Promise<Completion> {
-  const task = getTaskFor(taskId, user.equipment);
+  // One-time upgrades are held to what the home's own bill allows, so read the newest month first.
+  const task = getTaskFor(taskId, user.equipment, latestMonthlyKwh(await listSnapshots(user.id)));
   if (!task) throw new ApiError(404, "That task does not exist.");
   if (!taskApplies(task, user.equipment, user.roofAccess)) throw new ApiError(403, "That task does not apply to your home.");
   if (task.proof && !opts.approvedProof) throw new ApiError(403, "This one needs a photo. Send it from the Actions page and the AI checks it in a few seconds.");

@@ -32,6 +32,12 @@ const SYSTEM_LINK: Record<string, { href: string; label: string }> = {
 };
 
 /** Every task is proved with a photo the AI checks, except the two the app sees happen by itself. */
+/** Points for a CO₂ cut. A task that only moves load off the evening peak cuts no CO₂, so it says what it does do. */
+function PointsChip({ task }: { task: TaskView }) {
+  if (task.points > 0) return <span className="chip surya">+{task.points} pts</span>;
+  return <span className="chip">{task.cadence === "once" ? "First step · no points" : "Keeps your streak · no CO₂ points"}</span>;
+}
+
 function TaskControl({ task: t }: { task: TaskView }) {
   if (SYSTEM_TASKS.has(t.id)) {
     const link = SYSTEM_LINK[t.id];
@@ -93,7 +99,7 @@ export default async function ActionsPage() {
           These recommendations adapt to your reported bill size, family members, and current peak grid hours.
         </p>
         <NudgeList nudges={nudges} />
-        <LiveWeatherNudges pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} />
+        <LiveWeatherNudges pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} equipment={user.equipment} roofAccess={user.roofAccess} />
       </Card>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "10px", margin: "40px 0 16px" }}>
@@ -119,7 +125,7 @@ export default async function ActionsPage() {
             <Card key={t.id} id={`task-${t.id}`} title={t.title}>
               <div className="badge-row">
                 <span className="chip">{CADENCE[t.cadence]}</span>
-                <span className="chip surya">+{t.points} pts</span>
+                <PointsChip task={t} />
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
                 {t.proof ? <span className="chip">AI-checked photo</span> : null}
               </div>
@@ -140,7 +146,7 @@ export default async function ActionsPage() {
             <Card key={t.id} id={`task-${t.id}`} title={t.title}>
               <div className="badge-row">
                 <span className="chip">{CADENCE[t.cadence]}</span>
-                <span className="chip surya">+{t.points} pts</span>
+                <PointsChip task={t} />
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
                 {t.proof ? <span className="chip">AI-checked photo</span> : null}
               </div>

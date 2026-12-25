@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { ImpactChart } from "@/components/charts/impact-chart-lazy";
-import { FootprintForm } from "@/components/forms/footprint-form";
+import { LpgSms } from "@/components/lpg/lpg-sms";
 import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
 import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
@@ -10,33 +10,36 @@ import { num } from "@/lib/format";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { plausibilityOf } from "@/lib/calculations/plausibility";
 import { getProgress } from "@/services/actions";
-import { BillScanner } from "@/components/bills/bill-scanner";
 import { SavedBills } from "@/components/bills/saved-bills";
 import { billHistory } from "@/lib/calculations/bill-history";
 import { OfficialBill } from "@/components/bills/official-bill";
+import { ApMeter } from "@/components/bills/ap-meter";
+import { discomForPincode, isApPincode } from "@/lib/bills/ap-discoms";
 import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
 import { OdometerUpload } from "@/components/odometer/odometer-upload";
 import { getOdometerView } from "@/services/odometer";
+import { listLpgRefills } from "@/services/lpg";
 import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/best-cuts";
 import { inr } from "@/lib/format";
 import { AiCoach } from "@/components/footprint/ai-coach";
 import { aiEnabled } from "@/services/ai";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, Gauge, Landmark, Leaf, ScanLine, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, Flame, Gauge, Landmark, Leaf, Sparkles, TrendingDown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
 export default async function FootprintPage() {
   const user = await requireUser();
-  const [{ snapshots, trend }, { completions }, scanned, odometer] = await Promise.all([getFootprintView(user.id), getProgress(user.id), scannedPeriods(user.id), getOdometerView(user)]);
+  const [{ snapshots, trend }, { completions }, scanned, odometer, refills] = await Promise.all([getFootprintView(user.id), getProgress(user.id), scannedPeriods(user.id), getOdometerView(user), listLpgRefills(user.id)]);
   const bonusByPeriod = new Map(completions.filter((c) => c.taskId === BILL_SAVINGS_TASK_ID).map((c) => [c.dedupeKey.slice(BILL_SAVINGS_TASK_ID.length + 1), c.points]));
   const eq = user.equipment;
   const show = { lpg: eq ? eq.lpg : true, car: eq ? eq.petrolCar : true, bike: eq ? eq.petrolTwoWheeler : true };
   const history = [...snapshots].reverse();
   const bills = billHistory(snapshots, scanned);
-  // Gas and travel can be added only to a month whose units came in with a bill.
-  const months = history.slice(0, 6).map((s) => ({ period: s.period, label: formatPeriod(s.period), electricityKwh: s.electricityKwh }));
+  // Gas and travel sit on the months whose units came in with a bill, worked out from checked SMS and odometer photos.
+  const months = history.slice(0, 3);
   const { baselineKg, latest } = trend;
+  const latestBill = latest ? scanned.get(latest.period) : undefined;
   const sinceBaseline =
     baselineKg && latest && snapshots.length > 1
       ? Math.round(((latest.totalKg - baselineKg) / baselineKg) * 1000) / 10
@@ -51,13 +54,67 @@ export default async function FootprintPage() {
     carKm: latest?.carKm ?? 0,
     bikeKm: latest?.bikeKm ?? 0,
   }).slice(0, 6);
-  const cutTotal = cuts.reduce((t, c) => t + c.kgPerYear, 0);
+
+  const inAp = isApPincode(user.pincode);
+  const billCard = inAp ? (
+    <Card title="Your units from your DISCOM (Andhra Pradesh)" id="bill" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
+      <ApMeter suggested={discomForPincode(user.pincode)} />
+      <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>Rupee figures in LiFE-OS use Tamil Nadu&apos;s TNPDCL slabs, so read them as a rough guide. The kg of CO₂ are right for Andhra Pradesh too (same national grid factor).</p>
+      <SavedBills history={bills} />
+    </Card>
+  ) : (
+    <Card title="Official bill from TNPDCL" id="bill" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
+      <OfficialBill />
+      <SavedBills history={bills} />
+    </Card>
+  );
 
   return (
     <>
       <p className="eyebrow">Footprint tracker</p>
       <h1>Your Carbon Baseline & History</h1>
-      <p className="intro">Get each month&apos;s bill from TNPDCL. Nothing to type. See what you save, and cut units by 5% or more for a bonus.</p>
+      <p className="intro">{inAp ? "Bring your units in from your DISCOM's own page. Nothing to type. See your footprint and what to cut first." : "Get your bill from TNPDCL. Nothing to type. See your footprint, what you save, and cut units by 5% or more for a bonus."}</p>
+
+      {latest ? (
+        <>
+          <div className="fp-now" aria-label={`Your footprint in ${formatPeriod(latest.period)}`}>
+            <div>
+              <span>Footprint · {formatPeriod(latest.period)}</span>
+              <b>{num(latest.totalKg)} kg CO₂</b>
+              <small>a month · {num(Math.round(latest.totalKg * 12))} kg a year</small>
+            </div>
+            <div>
+              <span>Electricity</span>
+              <b>{num(latest.electricityKg)} kg</b>
+              <small>{num(latest.electricityKwh)} units a month × {EMISSION_FACTORS.electricityKgPerKwh} kg</small>
+            </div>
+            {show.lpg ? (
+              <div>
+                <span>Cooking gas</span>
+                <b>{num(latest.lpgKg)} kg</b>
+                <small>{latest.lpgCylinders ? `${latest.lpgCylinders} cylinder${latest.lpgCylinders === 1 ? "" : "s"} this month` : "Not added yet (below)"}</small>
+              </div>
+            ) : null}
+            {show.car || show.bike ? (
+              <div>
+                <span>Travel</span>
+                <b>{num(latest.commuteKg)} kg</b>
+                <small>{latest.carKm + latest.bikeKm + latest.publicKm > 0 ? `${num(latest.carKm + latest.bikeKm + latest.publicKm)} km this month` : "Not added yet (below)"}</small>
+              </div>
+            ) : null}
+            <div>
+              <span>Per person</span>
+              <b>{num(Math.round((latest.totalKg / Math.max(1, user.householdSize)) * 10) / 10)} kg</b>
+              <small>a month, {user.householdSize} {user.householdSize === 1 ? "person" : "people"}</small>
+            </div>
+          </div>
+          <p className="muted fp-now-note">
+            {latestBill
+              ? `Units from your ${latestBill.official ? "official TNPDCL bill" : latestBill.issuer ? `${latestBill.issuer} page, checked on our server` : "checked bill"} (connection ••••${latestBill.last4}).${latestBill.estimated ? " TNPDCL estimated these units because the meter was not read, so the next read bill will show your real use." : ""}`
+              : "These units were typed in before bills were needed. Add your bill from TNPDCL below to replace them."}
+          </p>
+        </>
+      ) : null}
 
       {sinceBaseline !== null ? (
         <div
@@ -82,11 +139,14 @@ export default async function FootprintPage() {
         </div>
       ) : null}
 
+      {/* Always in the same place: moving it after the first bill would reset the card and hide its result. */}
+      {billCard}
+
       <Card title="Your biggest carbon cuts" id="best-cuts" className="card-accent-green" icon={<TrendingDown size={20} className="card-icon" style={{ margin: 0 }} />}>
         {latest ? (
           <>
             <p className="muted" style={{ margin: "0 0 12px" }}>
-              For your home, biggest first. Up to <strong>{num(cutTotal)} kg of CO₂ a year</strong>{latest.totalKg ? ` of your ${num(Math.round(latest.totalKg * 12))} kg` : ""}.
+              For your home, biggest first. Your home makes about <strong>{num(Math.round(latest.totalKg * 12))} kg of CO₂ a year</strong>. Each change shows its own cut. They overlap, so do not add them up.
             </p>
             <ol className="cuts">
               {cuts.map((c) => (
@@ -113,7 +173,7 @@ export default async function FootprintPage() {
             </More>
           </>
         ) : (
-          <p className="muted" style={{ margin: 0 }}>Add your first month below and this shows the changes that would cut the most CO₂ for your home.</p>
+          <p className="muted" style={{ margin: 0 }}>Add your bill above and this shows the changes that would cut the most CO₂ for your home.</p>
         )}
       </Card>
 
@@ -123,14 +183,12 @@ export default async function FootprintPage() {
         </Card>
       ) : null}
 
-      <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
-        <OfficialBill />
-        <SavedBills history={bills} />
-      </Card>
 
-      <Card title="Scan your bill" className="card-accent-surya" icon={<ScanLine size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-        <BillScanner />
-      </Card>
+      {show.lpg ? (
+        <Card title="Cooking gas from your refill SMS" id="lpg" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+          <LpgSms refills={refills} aiOn={aiEnabled()} />
+        </Card>
+      ) : null}
 
       <Card title="Odometer photo (real km driven)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
         <OdometerUpload view={odometer} />
@@ -143,7 +201,40 @@ export default async function FootprintPage() {
         </Card>
 
         <Card title="Cooking gas and travel" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-          <FootprintForm months={months} show={show} />
+          {months.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>Get your bill first (above). Gas and travel are then added to it by themselves.</p>
+          ) : (
+            <>
+              <p className="muted" style={{ margin: "0 0 10px" }}>Nothing to type: gas comes from your refill SMS and km from AI-read odometer photos.</p>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Month</th>
+                      {show.lpg ? <th>Gas</th> : null}
+                      {show.car ? <th>Car</th> : null}
+                      {show.bike ? <th>Two-wheeler</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {months.map((s) => (
+                      <tr key={s.period}>
+                        <td>{formatPeriod(s.period)}</td>
+                        {show.lpg ? <td>{s.lpgCylinders > 0 ? `${s.lpgCylinders} cyl.` : "—"}</td> : null}
+                        {show.car ? <td>{s.carKm > 0 ? `${num(s.carKm)} km` : "—"}</td> : null}
+                        {show.bike ? <td>{s.bikeKm > 0 ? `${num(s.bikeKm)} km` : "—"}</td> : null}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
+                {show.lpg ? <>Gas: refills in that month and the two before, divided by 3 ({EMISSION_FACTORS.lpgKgPerCylinder} kg CO₂ a cylinder). <a href="#lpg">Add a refill SMS</a>. </> : null}
+                {show.car || show.bike ? <>Km: from two or more approved odometer photos. <a href="#odometer">Send an odometer photo</a>. </> : null}
+                Bus and metro count through the bus or metro photo action.
+              </p>
+            </>
+          )}
         </Card>
       </div>
 
@@ -179,7 +270,7 @@ export default async function FootprintPage() {
                     </strong>
                     {scanned.get(s.period) ? (
                       <div>
-                        <span className="chip" style={{ marginTop: "6px" }}><BadgeCheck size={12} aria-hidden="true" /> {scanned.get(s.period)?.official ? "Official TNPDCL bill" : "Bill scanned"} · ••••{scanned.get(s.period)?.last4}</span>
+                        <span className="chip" style={{ marginTop: "6px" }}><BadgeCheck size={12} aria-hidden="true" /> {scanned.get(s.period)?.official ? "Official TNPDCL bill" : scanned.get(s.period)?.issuer ? `${scanned.get(s.period)?.issuer} page` : "Bill checked"} · ••••{scanned.get(s.period)?.last4}</span>
                         {scanned.get(s.period)?.estimated ? <span className="chip warn" style={{ marginTop: "6px", marginLeft: "6px" }} title="The meter was not read, so TNPDCL estimated the units">Units estimated</span> : null}
                       </div>
                     ) : (

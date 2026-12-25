@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Smartphone, XCircle } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Leaf, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 import type { BillRow } from "@/lib/calculations/bill-history";
 import { BillChangeLine } from "./saved-bills";
+import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
@@ -18,6 +19,12 @@ interface AndroidBridge {
   takeBill(): string;
   /** App 0.3.0 and newer: Google sign-in in the phone's browser (Google does not allow it inside an app's web view). */
   signInWithGoogle?(): void;
+  /** App 0.4.0 and newer: text shared into the app from another app (a gas refill SMS), or "" when none. Taking it clears it. */
+  takeSharedText?(): string;
+  /** App 0.4.0 and newer: open an Andhra Pradesh DISCOM page (see AP_PAGES in lib/bills/ap-discoms.ts). */
+  openApPage?(key: string): void;
+  /** App 0.4.0 and newer: JSON {"discom","pageKey","url","text"} of the DISCOM page the household chose to send, or "". */
+  takeMeterPage?(): string;
 }
 declare global {
   interface Window {
@@ -54,6 +61,10 @@ interface Result {
   bonus?: { points: number; reductionPct: number } | null;
   change?: BillRow["change"];
 }
+
+const GRID = EMISSION_FACTORS.electricityKgPerKwh;
+/** Kg of CO₂ from this many grid units, to one decimal. */
+const kg = (units: number) => Math.round(units * GRID * 10) / 10;
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 const monthName = (period: string) => new Date(`${period}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -172,7 +183,11 @@ export function OfficialBill() {
                 <span>₹{result.bill.amountInr} · meter {result.bill.meterStatus ?? "status not shown"}</span>
                 <span>{result.bill.provenance === "app-download" ? "Downloaded from TNPDCL inside the app" : "Uploaded PDF from TNPDCL"}</span>
               </div>
-              {result.change ? <p className="bill-change"><BillChangeLine change={result.change} /></p> : <p className="bill-change muted">Saved in the app. Get next month&apos;s bill to see what you saved.</p>}
+              <p className="bill-footprint">
+                <Leaf size={16} aria-hidden="true" /> Your footprint from this bill: <b>{kg(result.bill.units)} kg of CO₂</b> in {result.bill.days} days, about <b>{kg(result.bill.monthlyKwh)} kg a month</b>.
+                <span className="muted"> {result.bill.units} units × {GRID} kg of CO₂ for each unit from the grid.</span>
+              </p>
+              {result.change ? <p className="bill-change"><BillChangeLine change={result.change} /></p> : <p className="bill-change muted">Saved in the app. TNPDCL bills every two months: add your next bill to see what you saved.</p>}
               {result.bonus ? <p style={{ margin: "6px 0 0" }}><b>+{result.bonus.points} points</b> for cutting your units {result.bonus.reductionPct}%.</p> : null}
             </>
           ) : (

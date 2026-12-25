@@ -8,6 +8,7 @@ import { getRepository } from "@/lib/store";
 import type { BillRow } from "@/lib/calculations/bill-history";
 import { billChange, consumerFingerprint } from "./bills";
 import { saveSnapshot } from "./footprint";
+import { refreshVerifiedMonths } from "./verified-months";
 
 /**
  * Official bills: the household gives us the PDF that TNPDCL's own website made, and we read and check it here on
@@ -154,7 +155,7 @@ export async function saveOfficialBill(user: User, input: { bytes: Uint8Array; p
   const stored = await repo.upsertBillProof(proof);
   if (!stored.ok) throw new ApiError(409, TAKEN);
 
-  // Keep what the household already entered for that month (cooking gas, travel) and replace only the bill.
+  // Replace only the bill; gas and travel are worked out again just below.
   const existing = (await repo.listSnapshots(user.id)).find((s) => s.period === b.month);
   const { bonus } = await saveSnapshot(
     user.id,
@@ -162,6 +163,8 @@ export async function saveOfficialBill(user: User, input: { bytes: Uint8Array; p
     now,
     { gapMonths: check.gapMonths, allowBonus: !check.estimated },
   );
+  // Gas and travel for the new month come from checked refill SMS and odometer photos.
+  await refreshVerifiedMonths(user.id, now);
 
   return {
     saved: true,

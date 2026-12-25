@@ -23,10 +23,10 @@ describe("the what-if playground", () => {
     expect(whatIf({ ...none, hasGeyser: true, geyserMinutes: 10 }).kwhPerMonth).toBe(15);
     expect(whatIf({ ...none, standbyOff: true }).kwhPerMonth).toBeCloseTo(ASSUMPTIONS.standbyKwhPerDay * 30, 5);
   });
-  it("converts to carbon with the grid factor and to rupees at the household's own rate", () => {
+  it("converts to carbon with the grid factor and to rupees on the TNPDCL slabs", () => {
     const r = whatIf({ ...none, hasGeyser: true, geyserMinutes: 10 }, { kwh: 200, billInr: 1600 });
     expect(r.kgPerMonth).toBeCloseTo(15 * 0.71, 1);
-    expect(r.inrPerMonth).toBe(120); // 15 kWh at Rs 8 a unit
+    expect(r.inrPerMonth).toBe(74); // 15 units a month off 400 in two months, at the first slab's Rs 4.95
     expect(r.pctOfBill).toBeCloseTo(7.5, 1);
   });
   it("shows no rupees or share without a baseline", () => {

@@ -1,23 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Camera, Check, Clock, ScanEye, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CameraCapture, type TakenPhoto } from "@/components/ui/camera-capture";
 import { callApi } from "@/lib/client-api";
-import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
 import type { Cadence, TaskProofStatus } from "@/types";
 
 const DONE: Record<Cadence, string> = { daily: "Done today", weekly: "Done this week", once: "Photo approved" };
 
 /**
- * Every task is proved with a photo. The photo is shrunk in the browser and the AI reviews it in a few seconds:
+ * Every task is proved with a photo taken with the camera there and then (never from the gallery). The AI reviews it in a few seconds:
  * a clear photo earns the points at once, anything else comes back with the reason so a better one can be sent.
  * A person looks only when the AI is switched off or cannot decide alone.
  */
 export function ProofUpload({ taskId, points, status, done, hint, cadence, blockedReason }: { taskId: string; points: number; status: TaskProofStatus | null; done: boolean; hint?: string; cadence: Cadence; blockedReason: string | null }) {
   const { pending, error, run, router } = useAction();
-  const input = useRef<HTMLInputElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [sent, setSent] = useState<null | { status: "pending" | "approved"; seen?: string }>(null);
 
@@ -51,29 +49,15 @@ export function ProofUpload({ taskId, points, status, done, hint, cadence, block
     );
   }
 
-  async function onPick(file: File | undefined) {
+  async function send(photo: TakenPhoto) {
     setLocalError(null);
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setLocalError("Please choose a photo.");
-      return;
-    }
-    let image: string;
-    try {
-      image = await shrinkToJpeg(file);
-    } catch {
-      setLocalError("That photo could not be read. Try another one.");
-      return;
-    }
-    const fingerprint = await photoFingerprint(image).catch(() => undefined);
     await run(
-      () => callApi<{ status: "pending" | "approved"; seen?: string }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image, fingerprint }),
+      () => callApi<{ status: "pending" | "approved"; seen?: string }>(`/api/v1/tasks/${taskId}/proof`, "POST", photo),
       (d) => {
         setSent({ status: d.status, seen: d.seen });
         router.refresh();
       },
     );
-    if (input.current) input.current.value = "";
   }
 
   return (
@@ -88,8 +72,7 @@ export function ProofUpload({ taskId, points, status, done, hint, cadence, block
           <Camera size={14} aria-hidden="true" /> {hint}
         </p>
       ) : null}
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.target.files?.[0])} aria-label="Take a photo as proof" />
-      <Button type="button" disabled={pending || Boolean(blockedReason)} onClick={() => input.current?.click()} className="button-surya" style={{ width: "100%", fontSize: "14px", padding: "10px 16px" }}>
+      <CameraCapture onPhoto={send} onError={setLocalError} label="Take a photo as proof" disabled={pending || Boolean(blockedReason)} className="button button-surya" style={{ width: "100%", fontSize: "14px", padding: "10px 16px" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
           {pending ? (
             <>
@@ -97,12 +80,12 @@ export function ProofUpload({ taskId, points, status, done, hint, cadence, block
             </>
           ) : (
             <>
-              <Camera size={15} /> {points > 0 ? `Photo for +${points} pts` : "Send a photo"}
+              <Camera size={15} /> {points > 0 ? `Photo for +${points} pts` : "Take a photo"}
             </>
           )}
         </span>
-      </Button>
-      {blockedReason ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>{blockedReason}</p> : <p className="muted" style={{ margin: "8px 0 0", fontSize: "12px" }}>Checked by AI in seconds. The photo is deleted after.</p>}
+      </CameraCapture>
+      {blockedReason ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>{blockedReason}</p> : <p className="muted" style={{ margin: "8px 0 0", fontSize: "12px" }}>Camera only, no gallery. Checked by AI in seconds; the photo is deleted after.</p>}
       {localError || error ? (
         <p role="alert" className="form-error" style={{ marginTop: "8px", fontSize: "12.5px" }}>
           {localError ?? error}

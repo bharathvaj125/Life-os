@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Camera, Clock, Gauge, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
 import { FormError } from "@/components/ui/field";
+import { CameraCapture, type TakenPhoto } from "@/components/ui/camera-capture";
 import { callApi } from "@/lib/client-api";
-import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
 import type { OdometerView } from "@/services/odometer";
 import type { VehicleKind } from "@/types";
@@ -14,14 +14,13 @@ import type { VehicleKind } from "@/types";
 const LABEL: Record<VehicleKind, string> = { car: "Car", "two-wheeler": "Two-wheeler" };
 
 /**
- * Photo of the odometer, and nothing to type: the AI reads the km from the photo. The phone camera opens directly;
- * the photo is shrunk and its location data dropped before it leaves the phone.
+ * Photo of the odometer, and nothing to type: the AI reads the km from the photo. The live camera opens (never the
+ * gallery); the photo is shrunk and carries no location data.
  */
 export function OdometerUpload({ view }: { view: OdometerView }) {
   const { pending, error, run, router } = useAction();
-  const input = useRef<HTMLInputElement>(null);
   const [vehicle, setVehicle] = useState<VehicleKind>(view.vehicles[0] ?? "car");
-  const [photo, setPhoto] = useState<{ image: string; fingerprint: string } | null>(null);
+  const [photo, setPhoto] = useState<TakenPhoto | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [sent, setSent] = useState<null | { status: "pending" | "approved"; km: number }>(null);
 
@@ -29,17 +28,10 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
     return <p className="muted" style={{ margin: 0 }}>Your home profile has no petrol or electric vehicle. Add one under <strong>My home</strong> to log real kilometres.</p>;
   }
 
-  async function onPick(file: File | undefined) {
+  function onPhoto(p: TakenPhoto) {
     setLocalError(null);
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setLocalError("Please take a photo of the odometer.");
-    try {
-      const image = await shrinkToJpeg(file, 1000, 0.75);
-      setPhoto({ image, fingerprint: await photoFingerprint(image) });
-    } catch {
-      setLocalError("That photo could not be read. Try again.");
-    }
-    if (input.current) input.current.value = "";
+    if (!p.fingerprint) return setLocalError("The photo could not be checked. Take it again.");
+    setPhoto(p);
   }
 
   async function send() {
@@ -103,22 +95,21 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
             <p className="muted" style={{ margin: 0 }}>{LABEL[vehicle]}</p>
           )}
 
-          <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.target.files?.[0])} aria-label="Take a photo of the odometer" />
           {photo ? (
             <div className="odo-preview">
               {/* A photo the user just took, as a data URL: nothing for the image optimiser to fetch. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo.image} alt="Your odometer photo" />
-              <button type="button" className="link-button" onClick={() => input.current?.click()}>Retake</button>
+              <CameraCapture onPhoto={onPhoto} onError={setLocalError} label="Take the odometer photo again" className="link-button">Retake</CameraCapture>
             </div>
           ) : (
-            <Button type="button" onClick={() => input.current?.click()} className="button-surya" style={{ width: "100%" }}>
+            <CameraCapture onPhoto={onPhoto} onError={setLocalError} label="Take a photo of the odometer" className="button button-surya" style={{ width: "100%" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><Camera size={16} /> Take a photo of the odometer</span>
-            </Button>
+            </CameraCapture>
           )}
 
           {photo ? <Button type="button" disabled={pending} onClick={send} style={{ width: "100%" }}>{pending ? "AI is reading the km…" : "Send. AI reads the km"}</Button> : null}
-          <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>Nothing to type. The AI reads the km from the photo.</p>
+          <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>Nothing to type, camera only. The AI reads the km from the photo.</p>
           <FormError message={localError ?? error} />
         </div>
       )}

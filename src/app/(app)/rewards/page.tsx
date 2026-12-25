@@ -7,7 +7,8 @@ import { More } from "@/components/ui/more";
 import { requireUser } from "@/lib/auth/session";
 import { PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
 import { PRIZES, VOUCHER_DAYS } from "@/lib/calculations/prizes";
-import { TASKS } from "@/features/gamification/tasks";
+import { latestMonthlyKwh, tasksFor } from "@/features/gamification/tasks";
+import { listSnapshots } from "@/services/footprint";
 import { POINTS_PER_KG } from "@/lib/calculations/carbon-points";
 import { num } from "@/lib/format";
 import { getRewards, prizeStatus } from "@/services/rewards";
@@ -16,7 +17,9 @@ export const metadata: Metadata = { title: "Rewards" };
 
 export default async function RewardsPage() {
   const user = await requireUser();
-  const [rewards, stock] = await Promise.all([getRewards(user), prizeStatus()]);
+  const [rewards, stock, snapshots] = await Promise.all([getRewards(user), prizeStatus(), listSnapshots(user.id)]);
+  // Only what applies to this home, with one-time upgrades held to its own bill: the same numbers Actions awards.
+  const mine = tasksFor(user.equipment, user.roofAccess, latestMonthlyKwh(snapshots));
   const vouchers = rewards.cards.filter((c) => c.voucher && c.reward);
   const dmy = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
   const g = rewards.green;
@@ -103,8 +106,8 @@ export default async function RewardsPage() {
 
       <Card title="How you earn points: 10 per kg of CO₂ cut" icon={<ListOrdered size={20} className="card-icon" style={{ margin: 0 }} />}>
         <ul className="odds-list">
-          <li><span>Your bill shows fewer units than the month before (5% to 50% less). Each kWh less is 0.71 kg of CO₂.</span><strong>{POINTS_PER_KG} per kg</strong></li>
-          {[...TASKS].sort((x, y) => y.points - x.points).map((t) => (
+          <li><span>Your bill shows fewer units than your bill before (5% to 50% less). Each unit less is 0.71 kg of CO₂.</span><strong>{POINTS_PER_KG} per kg</strong></li>
+          {[...mine].sort((x, y) => y.points - x.points).map((t) => (
             <li key={t.id}>
               <span>
                 {t.title}
@@ -116,7 +119,7 @@ export default async function RewardsPage() {
         </ul>
         <More label="How each number is worked out">
           <ul>
-            {TASKS.filter((t) => t.points > 0).map((t) => <li key={t.id}><strong>{t.title}:</strong> {t.assumption}</li>)}
+            {mine.filter((t) => t.points > 0).map((t) => <li key={t.id}><strong>{t.title}:</strong> {t.assumption}</li>)}
           </ul>
           <p>Photo-checked changes count their first year&apos;s cut once. Ticked habits count a quarter on the leaderboard (half once your bill is scanned). Only bills and photos count towards rewards. Scratch-card points are a bonus, not CO₂.</p>
         </More>

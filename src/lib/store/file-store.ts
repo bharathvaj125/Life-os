@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import { LPG_REFILL_TASK_ID } from "@/lib/lpg/sms";
 import os from "node:os";
 import path from "node:path";
 import type { StoreData } from "@/types";
@@ -133,6 +134,9 @@ export const fileStore: Repository = {
   async listCompletions(userId) {
     const all = (await load()).completions;
     return userId ? all.filter((c) => c.userId === userId) : all;
+  },
+  async listLpgRefills(filter) {
+    return (await load()).completions.filter((c) => c.taskId === LPG_REFILL_TASK_ID && (!filter?.userId || c.userId === filter.userId) && (!filter?.dedupeKey || c.dedupeKey === filter.dedupeKey));
   },
 
   async listChallenges() {

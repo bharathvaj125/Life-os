@@ -7,6 +7,10 @@ export interface BillRow {
   kwh: number;
   inr?: number;
   official: boolean;
+  /** As printed: units and rupees for the bill's whole period, and its length in days, when known. */
+  printed?: { units: number; inr?: number; days?: number };
+  /** Kg of CO₂ a month from these units. */
+  kg: number;
   /** Against the bill before. Negative numbers are savings. Null for the first bill. */
   change: { since: string; kwh: number; pct: number; kg: number; inr?: number } | null;
 }
@@ -24,20 +28,26 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  * (official or scanned) are counted, so the savings are the bill's own numbers. A month above the first bill counts
  * against the total, so the figure stays honest.
  */
-export function billHistory(snapshots: Snapshot[], bills: ReadonlyMap<string, { official: boolean }>): BillHistory {
+export function billHistory(snapshots: Snapshot[], bills: ReadonlyMap<string, { official: boolean; units?: number; amountInr?: number; days?: number }>): BillHistory {
   const backed = snapshots.filter((s) => bills.has(s.period)).sort((a, b) => a.period.localeCompare(b.period));
   const kgPerKwh = EMISSION_FACTORS.electricityKgPerKwh;
   const rows: BillRow[] = backed.map((s, i) => {
     const prev = backed[i - 1];
     const inr = s.billAmountInr ?? undefined;
-    if (!prev || prev.electricityKwh <= 0) return { period: s.period, kwh: s.electricityKwh, inr, official: bills.get(s.period)!.official, change: null };
-    const d = s.electricityKwh - prev.electricityKwh;
-    const prevInr = prev.billAmountInr ?? undefined;
-    return {
+    const meta = bills.get(s.period)!;
+    const base = {
       period: s.period,
       kwh: s.electricityKwh,
       inr,
-      official: bills.get(s.period)!.official,
+      official: meta.official,
+      printed: meta.units !== undefined ? { units: meta.units, inr: meta.amountInr, days: meta.days } : undefined,
+      kg: r1(s.electricityKwh * kgPerKwh),
+    };
+    if (!prev || prev.electricityKwh <= 0) return { ...base, change: null };
+    const d = s.electricityKwh - prev.electricityKwh;
+    const prevInr = prev.billAmountInr ?? undefined;
+    return {
+      ...base,
       change: { since: prev.period, kwh: r1(d), pct: r1((d / prev.electricityKwh) * 100), kg: r1(d * kgPerKwh), inr: inr !== undefined && prevInr !== undefined ? Math.round(inr - prevInr) : undefined },
     };
   });

@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Camera, Check, Copy, Globe, LogOut, QrCode, Share2, ShieldCheck, ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field";
+import { CameraCapture, type TakenPhoto } from "@/components/ui/camera-capture";
 import { callApi } from "@/lib/client-api";
-import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
 import { COMMUTE_LABEL, type CampusAction } from "@/lib/campus/actions";
 import type { CampusCommute } from "@/types";
@@ -216,24 +216,20 @@ export function CheckInForm() {
   );
 }
 
+/** A proof photo taken with the camera only (see CameraCapture). `Shutter` is the button that opens the camera. */
 function usePhoto() {
-  const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [fingerprint, setFingerprint] = useState<string | undefined>(undefined);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  async function pick(file: File | undefined) {
+  function take(p: TakenPhoto) {
     setPhotoError(null);
-    if (!file) return;
-    try {
-      const image = await shrinkToJpeg(file);
-      setPhoto(image);
-      setFingerprint(await photoFingerprint(image).catch(() => undefined));
-    } catch {
-      setPhotoError("That photo could not be read. Try another one.");
-    }
+    setPhoto(p.image);
+    setFingerprint(p.fingerprint);
   }
-  const picker = <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} aria-label="Choose a photo" />;
-  return { input, photo, fingerprint, setPhoto, photoError, picker };
+  const Shutter = useCallback(({ className, children }: { className?: string; children: React.ReactNode }) => (
+    <CameraCapture onPhoto={take} onError={setPhotoError} label="Take a proof photo" className={className}>{children}</CameraCapture>
+  ), []);
+  return { photo, fingerprint, setPhoto, photoError, Shutter };
 }
 
 export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; isSample: boolean }) {
@@ -243,7 +239,7 @@ export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; 
   const action = loggable.find((a) => a.id === actionId);
   const [quantity, setQuantity] = useState(String(action?.suggested ?? 1));
   const [mode, setMode] = useState<"honor" | "photo">(action?.kind === "measured" && !isSample ? "photo" : "honor");
-  const { input, photo, fingerprint, setPhoto, photoError, picker } = usePhoto();
+  const { photo, fingerprint, setPhoto, photoError, Shutter } = usePhoto();
   const [result, setResult] = useState<string | null>(null);
   const qty = Number(quantity);
   const kg = action ? Math.round(qty * action.kgPerUnit * 100) / 100 : 0;
@@ -281,14 +277,13 @@ export function LogActionForm({ actions, isSample }: { actions: CampusAction[]; 
       ) : null}
       {mode === "photo" ? (
         <>
-          {picker}
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="Your proof photo" style={{ maxHeight: "200px", borderRadius: "10px", objectFit: "contain", background: "var(--sand-50)" }} />
           ) : null}
-          <Button type="button" className="button-surya" onClick={() => input.current?.click()}>
-            <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}><Camera size={15} /> {photo ? "Retake photo" : "Add a photo (bus pass, meter, cycle)"}</span>
-          </Button>
+          <Shutter className="button button-surya">
+            <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}><Camera size={15} /> {photo ? "Retake photo" : "Take a photo (bus pass, meter, cycle)"}</span>
+          </Shutter>
         </>
       ) : null}
       <p className="muted" style={{ margin: 0, fontSize: "13.5px" }}>
@@ -317,11 +312,10 @@ export function SecondButton({ id, seconded, count }: { id: string; seconded: bo
 
 export function SpotCheckAnswer({ id }: { id: string }) {
   const { pending, error, run } = useAction();
-  const { input, photo, fingerprint, photoError, picker } = usePhoto();
+  const { photo, fingerprint, photoError, Shutter } = usePhoto();
   return (
     <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-      {picker}
-      <button type="button" className="link-button" onClick={() => input.current?.click()}><Camera size={13} /> {photo ? "Retake" : "Add photo"}</button>
+      <Shutter className="link-button"><Camera size={13} /> {photo ? "Retake" : "Take photo"}</Shutter>
       {photo ? <Button type="button" disabled={pending} onClick={() => run(() => callApi(`/api/v1/campus/logs/${id}`, "POST", { op: "proof", image: photo, fingerprint }))} style={{ padding: "4px 12px", fontSize: "13px" }}>{pending ? "Sending…" : "Send"}</Button> : null}
       {photoError || error ? <small className="form-error">{photoError ?? error}</small> : null}
     </span>

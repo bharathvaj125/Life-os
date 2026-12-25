@@ -46,6 +46,35 @@ object Config {
         ),
     ).associateBy { it.key }
 
+    /**
+     * An Andhra Pradesh DISCOM page. The household signs in or enters its service number itself; the app only sends
+     * the page's text to LiFE-OS when the household taps "Send this page". Keep in step with AP_PAGES in
+     * src/lib/bills/ap-discoms.ts.
+     */
+    class ApPage(val key: String, val discom: String, val title: String, val url: String, val hint: String)
+
+    /** Each DISCOM's own sites. APCPDCL's smart-meter portal is run for it on aeslami-apcp.com. */
+    val AP_HOSTS: Map<String, List<String>> = mapOf(
+        "APSPDCL" to listOf("apspdcl.in"),
+        "APCPDCL" to listOf("apcpdcl.in", "aeslami-apcp.com"),
+        "APEPDCL" to listOf("apeasternpower.com"),
+    )
+
+    val AP_PAGES: Map<String, ApPage> = listOf(
+        ApPage("apcpdcl-smart", "APCPDCL", "APCPDCL smart meter", "https://cportal.aeslami-apcp.com/", "Log in with your consumer ID and password. Open your usage, then tap Send this page."),
+        ApPage("apcpdcl-bill", "APCPDCL", "APCPDCL bill", "https://www.apcpdcl.in/ConsumerDashboard/serviceDetails.jsp", "Enter your service number and the sum shown. When the bill details show, tap Send this page."),
+        ApPage("apspdcl-bill", "APSPDCL", "APSPDCL bill", "https://www.apspdcl.in/ConsumerDashboard/serviceDetails.jsp", "Enter your 13-digit service number, mobile number and the sum shown. When the bill details show, tap Send this page."),
+        ApPage("apspdcl-login", "APSPDCL", "APSPDCL account", "https://www.apspdcl.in/ConsumerDashboard/login.jsp", "Log in, open your consumption or bill page, then tap Send this page."),
+        ApPage("apepdcl-bill", "APEPDCL", "APEPDCL bill", "https://www.apeasternpower.com/viewBillDetailsMain", "Enter your service number. When the bill details show, tap Send this page."),
+    ).associateBy { it.key }
+
+    /** True only for https pages on that DISCOM's own sites. */
+    fun isApHost(discom: String, uri: Uri?): Boolean {
+        if (uri == null || uri.scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        return AP_HOSTS[discom].orEmpty().any { host == it || host.endsWith(".$it") }
+    }
+
     /** The page opened when none is named: Quick Pay. */
     val DEFAULT_PAGE: TnpdclPage = TNPDCL_PAGES.getValue("quickpay")
 

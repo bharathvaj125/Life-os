@@ -69,7 +69,7 @@ export function ScoreGuide() {
                         <td>{t.title}<small>{t.cadence === "daily" ? " · daily" : t.cadence === "weekly" ? " · weekly" : " · once"}</small></td>
                         <td>{t.points}</td>
                         <td>{EVIDENCE_LABEL[e]}</td>
-                        <td><b>{Math.round(t.points * rankingWeight(t.id, false))}</b>{e === "self" ? <small> ({Math.round(t.points * rankingWeight(t.id, true))} with a scanned bill)</small> : null}</td>
+                        <td><b>{Math.round(t.points * rankingWeight(t.id, false))}</b>{e === "self" ? <small> ({Math.round(t.points * rankingWeight(t.id, true))} with an official bill)</small> : null}</td>
                       </tr>
                     );
                   })}

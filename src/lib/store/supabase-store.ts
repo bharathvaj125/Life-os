@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { LPG_REFILL_TASK_ID } from "@/lib/lpg/sms";
 import type { Goal, CampusEvent, CampusLog, CampusMember, College, BillProof, Challenge, OdometerReading, RewardCard, QuoteMessage, QuoteRequest, TaskProof, Completion, Membership, Snapshot, User, Vendor } from "@/types";
 import { CampusNotReady, GoalsNotReady, type Repository } from "./repository";
 
@@ -45,7 +46,20 @@ const fromVendor = (v: Vendor) => ({ id: v.id, name: v.name, city: v.city, pinco
 const toProof = (r: Row): BillProof => ({ id: r.id as string, userId: r.user_id as string, period: r.period as string, consumerHash: r.consumer_hash as string, consumerLast4: r.consumer_last4 as string, previousReading: Number(r.previous_reading), currentReading: Number(r.current_reading), multiplier: Number(r.multiplier), units: Number(r.units), amountInr: r.amount_inr == null ? undefined : Number(r.amount_inr), source: r.source as BillProof["source"], details: (r.details as BillProof["details"]) ?? undefined, createdAt: r.created_at as string });
 const fromProof = (p: BillProof) => ({ id: p.id, user_id: p.userId, period: p.period, consumer_hash: p.consumerHash, consumer_last4: p.consumerLast4, previous_reading: p.previousReading, current_reading: p.currentReading, multiplier: p.multiplier, units: p.units, amount_inr: p.amountInr ?? null, source: p.source, details: p.details ?? null, created_at: p.createdAt });
 
-const toTaskProof = (r: Row): TaskProof => ({ id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined, imageSha256: (r.image_sha256 as string | null) ?? undefined, fingerprint: (r.fingerprint as string | null) ?? undefined });
+/**
+ * The picture hash of a task photo also rides inside the ai_check json as "_fp", so the repeat-photo check works on a
+ * database that does not have the fingerprint column yet. A json with only "_fp" means the AI did not check it.
+ */
+function aiCheckOf(r: Row): { aiCheck?: TaskProof["aiCheck"]; fp?: string } {
+  const raw = r.ai_check as (Record<string, unknown> & { _fp?: string }) | null;
+  if (!raw) return {};
+  const { _fp, ...rest } = raw;
+  return { aiCheck: "verdict" in rest ? (rest as unknown as TaskProof["aiCheck"]) : undefined, fp: typeof _fp === "string" ? _fp : undefined };
+}
+const toTaskProof = (r: Row): TaskProof => {
+  const { aiCheck, fp } = aiCheckOf(r);
+  return { id: r.id as string, userId: r.user_id as string, taskId: r.task_id as string, status: r.status as TaskProof["status"], image: (r.image as string | null) ?? null, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck, imageSha256: (r.image_sha256 as string | null) ?? undefined, fingerprint: (r.fingerprint as string | null) ?? fp };
+};
 
 const toOdometer = (r: Row): OdometerReading => ({ id: r.id as string, userId: r.user_id as string, vehicle: r.vehicle as OdometerReading["vehicle"], reading: Number(r.reading), readOn: r.read_on as string, status: r.status as OdometerReading["status"], image: (r.image as string | null | undefined) ?? null, imageSha256: r.image_sha256 as string, fingerprint: r.fingerprint as string, createdAt: r.created_at as string, reviewedAt: (r.reviewed_at as string | null) ?? undefined, aiCheck: (r.ai_check as TaskProof["aiCheck"] | null) ?? undefined });
 
@@ -187,6 +201,14 @@ export function supabaseStore(): Repository {
       if (readError) throw readError;
       return { created: false, completion: toCompletion(data) };
     },
+    async listLpgRefills(filter) {
+      let query = db().from("task_completions").select("*").eq("task_id", LPG_REFILL_TASK_ID);
+      if (filter?.userId) query = query.eq("user_id", filter.userId);
+      if (filter?.dedupeKey) query = query.eq("dedupe_key", filter.dedupeKey);
+      const { data, error } = await query.limit(1000);
+      if (error) throw error;
+      return data.map(toCompletion);
+    },
     async listCompletions(userId) {
       return (await fetchAll("task_completions", userId ? ["user_id", userId] : undefined)).map(toCompletion);
     },
@@ -218,7 +240,8 @@ export function supabaseStore(): Repository {
     },
 
     async addTaskProof(proof) {
-      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, proof.aiCheck, { ...(proof.imageSha256 ? { image_sha256: proof.imageSha256 } : {}), ...(proof.fingerprint ? { fingerprint: proof.fingerprint } : {}) });
+      const aiJson = proof.aiCheck || proof.fingerprint ? { ...(proof.aiCheck ?? {}), ...(proof.fingerprint ? { _fp: proof.fingerprint } : {}) } : undefined;
+      const { error } = await insertWithAiCheck("task_proofs", { id: proof.id, user_id: proof.userId, task_id: proof.taskId, status: proof.status, image: proof.image, created_at: proof.createdAt }, aiJson, { ...(proof.imageSha256 ? { image_sha256: proof.imageSha256 } : {}), ...(proof.fingerprint ? { fingerprint: proof.fingerprint } : {}) });
       if (!error) return { ok: true as const };
       if (error.code === "23505") return { ok: false as const, reason: "exists" as const };
       throw error;

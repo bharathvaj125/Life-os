@@ -43,6 +43,12 @@ export interface Repository {
   /** Idempotent on (userId, dedupeKey): a duplicate returns created=false with the original row. */
   addCompletion(completion: Completion): Promise<{ created: boolean; completion: Completion }>;
   listCompletions(userId?: string): Promise<Completion[]>;
+  /**
+   * Cooking gas refills read from the gas company's SMS. They are saved as completions with task id "lpg-refill"
+   * (0 points, the date is the refill date, the dedupe key carries a one-way code of the booking number), so no new
+   * table is needed; listCompletions leaves them out (see carbon.ts).
+   */
+  listLpgRefills(filter?: { userId?: string; dedupeKey?: string }): Promise<Completion[]>;
 
   listChallenges(): Promise<Challenge[]>;
   joinChallenge(membership: Membership): Promise<void>;

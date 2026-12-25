@@ -3,10 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { User, Vendor } from "@/types";
 import { ApiError } from "@/lib/api";
 import { hashPassword } from "@/lib/auth/password";
-import { istPeriod } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import type { RegisterCitizenBody, RegisterInstallerBody } from "@/lib/validation";
-import { saveSnapshot } from "./footprint";
 
 const EMAIL_TAKEN = "That email already has an account. Sign in instead.";
 
@@ -16,7 +14,7 @@ async function createAccount(user: User, email: string, password: string): Promi
   if (!(await repo.setCredentials(user.id, email, await hashPassword(password)))) throw new ApiError(409, EMAIL_TAKEN);
 }
 
-/** A new household with its account, home profile, equipment and first month's footprint. */
+/** A new household with its account, home profile and equipment. Units come only from bills, added right after. */
 export async function registerCitizen(input: RegisterCitizenBody): Promise<User> {
   if (await getRepository().getCredentials(input.email)) throw new ApiError(409, EMAIL_TAKEN);
   const user: User = {
@@ -35,7 +33,6 @@ export async function registerCitizen(input: RegisterCitizenBody): Promise<User>
   };
   await createAccount(user, input.email, input.password);
   user.email = input.email;
-  await saveSnapshot(user.id, { period: istPeriod(), electricityKwh: input.electricityKwh, billAmountInr: input.billAmountInr, lpgCylinders: 0, carKm: 0, bikeKm: 0, publicKm: 0 });
   return user;
 }
 

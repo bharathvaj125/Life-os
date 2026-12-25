@@ -159,11 +159,11 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
   out.push({ id: "standby", category: "energy", priority: 30, title: "Hunt for standby loads", why: "Idle TVs, set-top boxes and chargers can add up to about 5% of a home's use. This is a rule of thumb, so your figure may differ.", action: "Put entertainment gear on a switchable strip and turn it off at night.", savingKwhPerMonth: standby, savingInrPerMonth: inr(standby) });
 
   if (!previous) {
-    out.push({ id: "add-next-month", category: "energy", priority: 20, title: "Add next month to see your trend", why: "A trend needs at least two months.", action: "Log your next bill when it arrives.", href: "/footprint" });
+    out.push({ id: "add-next-month", category: "energy", priority: 20, title: "Add your next bill to see your trend", why: "A trend needs two bills. TNPDCL bills every two months.", action: "Get the next bill from TNPDCL when it comes. Nothing to type.", href: "/footprint#bill" });
   }
 
   for (const n of out) {
-    const task = getTaskFor(TASK_FOR_NUDGE[n.id] ?? "", equipment);
+    const task = getTaskFor(TASK_FOR_NUDGE[n.id] ?? "", equipment, latest.electricityKwh);
     if (task && taskApplies(task, equipment, roofAccess)) n.reward = { taskId: task.id, title: task.title, points: task.points };
   }
   return out.sort((a, b) => b.priority - a.priority);

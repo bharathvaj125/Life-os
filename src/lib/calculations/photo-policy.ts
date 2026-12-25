@@ -19,7 +19,7 @@ export type PhotoRoute = "auto" | "retry" | "review";
 export function photoRoute(check: AiPhotoCheck | null | undefined, opts: { highValue: boolean; lookAlike?: boolean }): PhotoRoute {
   if (!check) return "review"; // no AI key, or the check failed
   if (opts.lookAlike) return "review";
-  if (check.verdict !== "matches" || check.looksReused || check.confidence < AUTO_APPROVE_CONFIDENCE) return "retry";
+  if (check.verdict !== "matches" || check.looksReused || check.aiMade || check.confidence < AUTO_APPROVE_CONFIDENCE) return "retry";
   if (opts.highValue && check.confidence < HIGH_VALUE_CONFIDENCE) return "review";
   return "auto";
 }

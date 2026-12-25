@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { ArrowUpRight, Sliders } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { ASSUMPTIONS, whatIf } from "@/lib/calculations/what-if";
+import { ASSUMPTIONS, HABIT_CAP, whatIf } from "@/lib/calculations/what-if";
 
 interface Props {
   acCount: number;
@@ -63,14 +63,15 @@ export function WhatIfCard({ acCount, hasGeyser, baseline }: Props) {
           <div className="whatif-big">
             <span>{fmt(r.kwhPerMonth, 1)}</span> kWh
           </div>
-          <div className="whatif-meter" role="img" aria-label={r.pctOfBill !== null ? `${fmt(r.pctOfBill, 1)}% of last month's units` : "Share of a typical month"}>
+          <div className="whatif-meter" role="img" aria-label={r.pctOfBill !== null ? `${fmt(r.pctOfBill, 1)}% of your month's units` : "Share of a typical month"}>
             <div style={{ width: `${fill}%` }} />
           </div>
           <ul>
             <li><b>{fmt(r.kgPerMonth, 1)} kg</b> less CO₂e</li>
-            {r.inrPerMonth !== null ? <li><b>₹{fmt(r.inrPerMonth)}</b> at your average rate</li> : null}
-            {r.pctOfBill !== null ? <li><b>{fmt(r.pctOfBill, 1)}%</b> of last month&apos;s units</li> : null}
+            {r.inrPerMonth !== null ? (r.inrPerMonth > 0 ? <li><b>₹{fmt(r.inrPerMonth)}</b> off your bill, on the TNPDCL slabs</li> : <li>No rupee change: your bill is inside the free units</li>) : null}
+            {r.pctOfBill !== null ? <li><b>{fmt(r.pctOfBill, 1)}%</b> of your month&apos;s units</li> : null}
           </ul>
+          {r.capped && baseline ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>Held to {HABIT_CAP * 100}% of your {fmt(baseline.kwh, 1)} units a month. Your hours are shorter than the assumptions below.</p> : null}
         </div>
       </div>
 

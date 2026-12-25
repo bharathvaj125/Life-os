@@ -7,7 +7,8 @@ import type { AiPhotoCheck, VehicleKind } from "@/types";
 /**
  * The AI in LiFE-OS: it reviews every proof photo, reads odometers and gas SMS, and writes personal suggestions from
  * the home's own figures. It runs on whichever key the server has:
- *   - GEMINI_API_KEY: Google Gemini (gemini-helium by default, GEMINI_MODEL to change it). Free tier available.
+ *   - GEMINI_API_KEY: Google Gemini, free tier (gemini-3.5-flash-lite first, then gemini-helium and
+ *     gemini-3.1-flash-lite when Google is busy; GEMINI_MODEL puts another model first).
  *   - ANTHROPIC_API_KEY: Claude Opus 5.5 with server-side fallback. Used first when both keys are set.
  * With neither, photos wait for an administrator, odometer photos cannot be read, and suggestions come from the
  * built-in calculator.
@@ -19,7 +20,8 @@ import type { AiPhotoCheck, VehicleKind } from "@/types";
 const MODEL = "claude-opus-5-5";
 /** Fallback model chosen by the API if Claude Opus 5.5 declines a request (server-side fallbacks, beta). */
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-const GEMINI_DEFAULT_MODEL = "gemini-helium";
+/** Free-tier Gemini models, fastest first. If one is busy (503) or over its limit (429), the next is tried. */
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.1-flash-lite"];
 /** A photo check must not keep the household waiting long; past this the photo goes to a person unchecked. */
 const PHOTO_TIMEOUT_MS = 25_000;
 
@@ -91,7 +93,29 @@ interface GeminiResponse {
 
 /** Google Gemini over its REST API (generateContent), with the answer held to the same zod schema. */
 async function askGemini<T extends z.ZodType>(o: AskOptions<T>): Promise<{ out: z.infer<T>; model: string } | null> {
-  const model = process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
+  const first = process.env.GEMINI_MODEL;
+  const models = first ? [first, ...GEMINI_MODELS.filter((m) => m !== first)] : GEMINI_MODELS;
+  const deadline = Date.now() + o.timeoutMs;
+  let lastError: unknown = null;
+  for (const [i, model] of models.entries()) {
+    const left = deadline - Date.now();
+    if (left < 3000) break;
+    // The first model may use most of the time, but leaves some for a fallback if Google is slow or busy.
+    const budget = i === 0 && models.length > 1 ? Math.round(left * 0.6) : left;
+    try {
+      return await askGeminiModel(o, model, budget);
+    } catch (e) {
+      lastError = e;
+      if (!(e instanceof GeminiBusy) && !(e instanceof Error && e.name === "TimeoutError")) throw e;
+    }
+  }
+  throw lastError ?? new Error("Gemini had no time left to answer");
+}
+
+/** Google is busy (503), over its free limit (429) or failing (5xx): worth trying another model. */
+class GeminiBusy extends Error {}
+
+async function askGeminiModel<T extends z.ZodType>(o: AskOptions<T>, model: string, timeoutMs: number): Promise<{ out: z.infer<T>; model: string } | null> {
   const schema = z.toJSONSchema(o.schema) as Record<string, unknown>;
   delete schema.$schema;
   const parts: Record<string, unknown>[] = [];
@@ -112,10 +136,14 @@ async function askGemini<T extends z.ZodType>(o: AskOptions<T>): Promise<{ out: 
         thinkingConfig: { thinkingLevel: o.effort === "low" ? "minimal" : "low" },
       },
     }),
-    signal: AbortSignal.timeout(o.timeoutMs),
+    signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) {
+    const msg = `Gemini ${model} ${res.status}: ${(await res.text()).replace(/\s+/g, " ").slice(0, 200)}`;
+    if (res.status === 429 || res.status >= 500) throw new GeminiBusy(msg);
+    throw new Error(msg);
+  }
   const data = (await res.json()) as GeminiResponse;
   const cand = data.candidates?.[0];
   // A safety block or a cut-off answer is treated like a refusal: the app falls back to a person or its own rules.

@@ -32,7 +32,7 @@ describe("Gemini as the AI", () => {
     expect(out?.verdict).toBe("matches");
     expect(out?.model).toBe("gemini-helium");
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain("/models/gemini-helium:generateContent");
+    expect(url).toContain("/models/gemini-3.5-flash-lite:generateContent");
     expect(init.headers["x-goog-api-key"]).toBe("test-key");
     const body = JSON.parse(init.body);
     expect(body.contents[0].parts[0].inlineData).toEqual({ mimeType: "image/jpeg", data: "AAAA" });
@@ -46,9 +46,18 @@ describe("Gemini as the AI", () => {
     const { readLpgSms } = await import("@/services/ai");
     fetchMock.mockResolvedValueOnce(reply({}, "SAFETY"));
     expect(await readLpgSms("Your Indane refill is booked", "2026-12-25")).toBeNull();
-    fetchMock.mockResolvedValueOnce(new Response("quota", { status: 429 }));
+    fetchMock.mockResolvedValueOnce(new Response("bad", { status: 400 }));
     expect(await readLpgSms("Your Indane refill is booked", "2026-12-25")).toBeNull();
     fetchMock.mockResolvedValueOnce(reply({ isGasSms: "yes" }));
     expect(await readLpgSms("Your Indane refill is booked", "2026-12-25")).toBeNull();
+  });
+
+  it("tries the next model when Google is busy", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("high demand", { status: 503 }));
+    fetchMock.mockResolvedValueOnce(reply({ isGasSms: true, brand: "Indane", reference: "123", date: "2026-12-20", amountInr: 0, looksGenuine: true, reason: "A refill booking." }));
+    const { readLpgSms } = await import("@/services/ai");
+    const out = await readLpgSms("Your Indane refill is booked", "2026-12-25");
+    expect(out?.brand).toBe("Indane");
+    expect(fetchMock.mock.calls[1][0]).toContain("/models/gemini-helium:generateContent");
   });
 });

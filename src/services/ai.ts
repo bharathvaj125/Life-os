@@ -108,7 +108,8 @@ async function askGemini<T extends z.ZodType>(o: AskOptions<T>): Promise<{ out: 
         responseJsonSchema: schema,
         // Thinking tokens count as output, so leave room for them.
         maxOutputTokens: Math.max(o.maxTokens, 8192),
-        thinkingConfig: { thinkingLevel: o.effort },
+        // Gemini thinks hard by default; on the free tier that is too slow for someone waiting, so keep it short.
+        thinkingConfig: { thinkingLevel: o.effort === "low" ? "minimal" : "low" },
       },
     }),
     signal: AbortSignal.timeout(o.timeoutMs),

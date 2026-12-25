@@ -39,7 +39,7 @@ describe("Gemini as the AI", () => {
     expect(body.generationConfig.responseMimeType).toBe("application/json");
     expect(body.generationConfig.responseJsonSchema.properties.verdict.enum).toEqual(["matches", "unclear", "does_not_match"]);
     expect(body.generationConfig.responseJsonSchema.$schema).toBeUndefined();
-    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe("low");
+    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe("minimal");
   });
 
   it("returns null (falls back) on a safety block, an error or a bad answer", async () => {

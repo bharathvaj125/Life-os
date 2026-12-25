@@ -170,7 +170,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
         <button type="button" role="tab" aria-selected={view === "districts"} className={view === "districts" ? "on" : ""} onClick={() => setView("districts")}><Trophy size={14} aria-hidden="true" /> Districts</button>
       </div>
       <p className="lb-how">
-        <strong>Proof beats promises.</strong> Checked actions count in full, tick-boxes a quarter. The carbon board compares each home with its own start, so a small flat can beat a big house.
+        <strong>Proof beats promises.</strong> Every action is checked by AI from a photo, so it counts in full. The carbon board compares each home with its own start, so a small flat can beat a big house.
       </p>
       <ScoreGuide />
 
@@ -360,7 +360,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
                         </span>
                       ) : null}
                       {r.photoVerified ? (
-                        <span className="chip" title="An administrator approved a photo of a real action" style={{ fontSize: "11px", marginLeft: "6px", background: "var(--forest-50)", color: "var(--forest-800)", borderColor: "var(--forest-100)" }}>
+                        <span className="chip" title="A photo of a real action was checked and approved" style={{ fontSize: "11px", marginLeft: "6px", background: "var(--forest-50)", color: "var(--forest-800)", borderColor: "var(--forest-100)" }}>
                           <BadgeCheck size={12} aria-hidden="true" /> Verified citizen
                         </span>
                       ) : null}

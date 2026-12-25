@@ -297,7 +297,7 @@ export default async function DashboardPage() {
               <p className="muted" style={{ fontSize: "13px", marginTop: "4px" }}>{progress.dailyGoal - progress.pointsToday > 0 ? `${progress.dailyGoal - progress.pointsToday} to reach today's goal` : `Goal reached${progress.pointsToday > progress.dailyGoal ? `, +${progress.pointsToday - progress.dailyGoal} bonus` : ""}. No limit, keep going.`}</p>
             </div>
           </div>
-          <p className="muted" style={{ fontSize: "13.5px", marginTop: "16px" }}>Photos and bills count more than tick-boxes.</p>
+          <p className="muted" style={{ fontSize: "13.5px", marginTop: "16px" }}>Every action is a photo the AI checks, and bills come straight from TNPDCL.</p>
           <div style={{ marginTop: "20px" }}>
             <Link className="button button-surya" href="/actions" style={{ width: "100%" }}>
               Complete Today&apos;s Actions <ArrowUpRight size={17} />

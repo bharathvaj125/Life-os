@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import { AlertTriangle, BadgeCheck, Camera, CheckCircle2, FileText, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
+import type { BillRow } from "@/lib/calculations/bill-history";
+import { BillChangeLine } from "./saved-bills";
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
-import { Field, FormError } from "@/components/ui/field";
+import { FormError } from "@/components/ui/field";
 import { parseBillText } from "@/lib/bills/parse";
 import { readBillFile, type ReadProgress } from "@/lib/bills/read-file";
 import { validateBill } from "@/lib/bills/validate";
@@ -32,8 +34,9 @@ const SAMPLES = [
 ];
 
 /**
- * Scan a bill to fill in a month. The reading happens on this device, so the picture is never uploaded.
- * Every field can be corrected, and the checks run again as you type. The server repeats them before saving.
+ * Scan a bill to fill in a month. The reading happens on this device, so the picture is never uploaded. Nothing is
+ * typed: what was read is shown as it is, and only a bill whose readings add up can be saved. A misread bill is
+ * taken again, not corrected by hand. The server repeats every check before saving.
  */
 export function BillScanner() {
   const { pending, error, run, router } = useAction();
@@ -43,7 +46,7 @@ export function BillScanner() {
   const [form, setForm] = useState<Form | null>(null);
   const [source, setSource] = useState<Source>("image");
   const [notes, setNotes] = useState<string[]>([]);
-  const [saved, setSaved] = useState<{ last4: string; bonus: BillSavingsBonus | null; selfReported: boolean } | null>(null);
+  const [saved, setSaved] = useState<{ last4: string; bonus: BillSavingsBonus | null; change: BillRow["change"] } | null>(null);
 
   const reading = progress !== null;
   const fields = form && { consumerNo: form.consumerNo, month: form.month, previousReading: num(form.previousReading), currentReading: num(form.currentReading), multiplier: num(form.multiplier) ?? 1, units: num(form.units) };
@@ -68,7 +71,7 @@ export function BillScanner() {
         units: bill.units?.toString() ?? "",
         amountInr: bill.amountInr?.toString() ?? "",
       });
-      if (bill.units === undefined && !bill.consumerNo) setProblem("We could not find the usual bill details in that picture. Try a clearer, straight-on photo, or fill the fields in below.");
+      if (bill.units === undefined && !bill.consumerNo) setProblem("We could not find the usual bill details in that picture. Try a clearer, straight-on photo.");
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "We could not read that file. Please try another.");
     } finally {
@@ -86,15 +89,11 @@ export function BillScanner() {
     }
   }
 
-  function set(patch: Partial<Form>) {
-    setForm((f) => (f ? { ...f, ...patch } : f));
-  }
-
   async function saveScanned() {
     if (!form) return;
     await run(
       () =>
-        callApi<{ bonus: BillSavingsBonus | null; proof: { consumerLast4: string } }>("/api/v1/bills", "POST", {
+        callApi<{ bonus: BillSavingsBonus | null; proof: { consumerLast4: string }; change: BillRow["change"] }>("/api/v1/bills", "POST", {
           period: form.month,
           consumerNo: form.consumerNo,
           previousReading: form.previousReading,
@@ -105,20 +104,7 @@ export function BillScanner() {
           source,
         }),
       (data) => {
-        setSaved({ last4: data.proof.consumerLast4, bonus: data.bonus, selfReported: false });
-        setForm(null);
-        router.refresh();
-      },
-    );
-  }
-
-  /** The checks failed, but the household may still want the month recorded. It counts as self-reported, not scanned. */
-  async function saveSelfReported() {
-    if (!form) return;
-    await run(
-      () => callApi<{ bonus: BillSavingsBonus | null }>("/api/v1/footprint", "POST", { period: form.month, electricityKwh: form.units, billAmountInr: form.amountInr }),
-      (data) => {
-        setSaved({ last4: "", bonus: data.bonus, selfReported: true });
+        setSaved({ last4: data.proof.consumerLast4, bonus: data.bonus, change: data.change });
         setForm(null);
         router.refresh();
       },
@@ -140,7 +126,7 @@ export function BillScanner() {
       </p>
       <More label="What we check, and the limits">
         <p>The meter readings must add up to the units, and no one else may have used the same bill.</p>
-        <p>A photo or typed numbers can still be faked, so a scanned bill counts more than typed numbers but less than an official TNPDCL bill.</p>
+        <p>A photo can still be faked, so a scanned bill counts less than an official TNPDCL bill. Nothing is typed in: a misread bill is photographed again.</p>
       </More>
 
       {!form && !saved ? (
@@ -193,21 +179,15 @@ export function BillScanner() {
             </div>
           ) : null}
 
-          <div className="form" style={{ maxWidth: "none" }}>
-            <div className="form-grid">
-              <Field label="Consumer number" name="consumerNo" value={form.consumerNo} onChange={(e) => set({ consumerNo: e.target.value })} inputMode="numeric" hint="We keep only the last 4 digits." />
-              <Field label="Billing month" name="month" type="month" value={form.month} onChange={(e) => set({ month: e.target.value })} />
-            </div>
-            <div className="form-grid three">
-              <Field label="Previous reading" name="previousReading" type="number" min={0} step="any" value={form.previousReading} onChange={(e) => set({ previousReading: e.target.value })} />
-              <Field label="Present reading" name="currentReading" type="number" min={0} step="any" value={form.currentReading} onChange={(e) => set({ currentReading: e.target.value })} />
-              <Field label="Multiplying factor" name="multiplier" type="number" min={0} step="any" value={form.multiplier} onChange={(e) => set({ multiplier: e.target.value })} hint="Usually 1." />
-            </div>
-            <div className="form-grid">
-              <Field label="Units billed (kWh)" name="units" type="number" min={0} step="any" value={form.units} onChange={(e) => set({ units: e.target.value })} />
-              <Field label="Bill amount (₹, optional)" name="amountInr" type="number" min={0} step="any" value={form.amountInr} onChange={(e) => set({ amountInr: e.target.value })} />
-            </div>
-          </div>
+          <dl className="bill-read" aria-label="What we read from the bill">
+            <div><dt>Consumer number</dt><dd>{form.consumerNo ? `••••${form.consumerNo.replace(/\D/g, "").slice(-4)}` : "not found"}</dd></div>
+            <div><dt>Billing month</dt><dd>{form.month || "not found"}</dd></div>
+            <div><dt>Previous reading</dt><dd>{form.previousReading || "not found"}</dd></div>
+            <div><dt>Present reading</dt><dd>{form.currentReading || "not found"}</dd></div>
+            {num(form.multiplier) !== 1 ? <div><dt>Multiplying factor</dt><dd>{form.multiplier}</dd></div> : null}
+            <div><dt>Units billed</dt><dd>{form.units || "not found"}</dd></div>
+            <div><dt>Bill amount</dt><dd>{form.amountInr ? `₹${form.amountInr}` : "not shown"}</dd></div>
+          </dl>
 
           {check.status === "scanned" ? (
             <div role="status" className="form-ok" style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
@@ -226,22 +206,17 @@ export function BillScanner() {
                   <li key={r}>{r}</li>
                 ))}
               </ul>
-              <span style={{ fontWeight: 500, fontSize: "13px" }}>Correct any value that was misread. If the bill really says this, you can still save the month as self-reported.</span>
+              <span style={{ fontWeight: 500, fontSize: "13px" }}>Take a clearer, straight-on photo, or get the official bill from TNPDCL above. Nothing here is typed in.</span>
             </div>
           )}
 
           <FormError message={error} />
           <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
             <Button type="button" className="button-surya" disabled={pending || check.status !== "scanned"} onClick={saveScanned}>
-              <BadgeCheck size={17} aria-hidden="true" /> {pending ? "Saving…" : "Save as a scanned bill"}
+              <BadgeCheck size={17} aria-hidden="true" /> {pending ? "Saving…" : "Save this bill"}
             </Button>
-            {check.status !== "scanned" ? (
-              <Button type="button" className="button-outline" disabled={pending || !form.month || !num(form.units)} onClick={saveSelfReported}>
-                Save as self-reported
-              </Button>
-            ) : null}
             <button type="button" className="link-button" onClick={reset}>
-              <RotateCcw size={13} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Start over
+              <RotateCcw size={13} aria-hidden="true" style={{ verticalAlign: "-2px" }} /> Take another photo
             </button>
           </div>
         </div>
@@ -251,11 +226,12 @@ export function BillScanner() {
         <div role="status" className="form-ok" style={{ display: "grid", gap: "8px" }}>
           <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <CheckCircle2 size={18} aria-hidden="true" />
-            {saved.selfReported ? "Month saved as self-reported. It will not carry the scanned-bill badge." : `Bill scanned and saved (consumer number ending ${saved.last4}).`}
+            Bill scanned and saved (consumer number ending {saved.last4}).
           </span>
+          {saved.change ? <span><BillChangeLine change={saved.change} /></span> : null}
           {saved.bonus ? (
             <span>
-              <strong>Bill savings bonus: +{saved.bonus.points} points.</strong> Your units fell {saved.bonus.reductionPct}% from last month.
+              <strong>+{saved.bonus.points} points</strong> for cutting your units {saved.bonus.reductionPct}%.
             </span>
           ) : null}
           <div>

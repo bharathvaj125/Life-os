@@ -5,7 +5,8 @@ import { ApiError } from "@/lib/api";
 import { checkPdfIntegrity, MAX_PDF_BYTES, type IntegrityCheck, type PdfFacts, type Provenance } from "@/lib/bills/pdf-integrity";
 import { checkTnpdclBill, isTnpdclHost, parseTnpdclText, type TnpdclBill } from "@/lib/bills/tnpdcl";
 import { getRepository } from "@/lib/store";
-import { consumerFingerprint } from "./bills";
+import type { BillRow } from "@/lib/calculations/bill-history";
+import { billChange, consumerFingerprint } from "./bills";
 import { saveSnapshot } from "./footprint";
 
 /**
@@ -76,6 +77,8 @@ export interface OfficialBillResult {
     provenance: Provenance;
   };
   bonus?: { points: number; reductionPct: number } | null;
+  /** Against the bill before, as saved in the app. */
+  change?: BillRow["change"];
 }
 
 const TAKEN = "This connection's bill for that month is already linked to another account. Each bill can only be used once.";
@@ -181,5 +184,6 @@ export async function saveOfficialBill(user: User, input: { bytes: Uint8Array; p
       provenance,
     },
     bonus: bonus ? { points: bonus.points, reductionPct: bonus.reductionPct } : null,
+    change: await billChange(user.id, b.month),
   };
 }

@@ -91,7 +91,7 @@ export default async function CommunityPage() {
         <summary>How the Green Rating works</summary>
         <div className="score-guide-body">
           <p><strong>Like a LeetCode contest rating.</strong> Everyone starts at {START_RATING}. Each week, Monday to Sunday, is one round. Do at least one action in the week and you are in it; skip a week and your rating stays where it is.</p>
-          <p><strong>Your round score</strong> is that week&apos;s points (10 for every kg of CO₂ an action cuts), weighed by proof: approved photos, things the app saw and scanned bills count in full, tick-boxes a quarter, or half once your bill is scanned.</p>
+          <p><strong>Your round score</strong> is that week&apos;s points (10 for every kg of CO₂ an action cuts), weighed by proof: AI-checked photos, things the app saw and bills count in full. Old tick-boxes from before photos were needed count a quarter, or half once your bill is in.</p>
           <p><strong>Your rating moves</strong> by how you finished against how you were expected to finish. Finishing above households rated higher than you lifts you the most; finishing below lower-rated households costs the most. Your first rounds move the rating a lot, then it settles, so one lucky week cannot carry anyone.</p>
           <p><strong>Badges.</strong> After {BADGE_MIN_ROUNDS} rounds, the top 25% of rated households are Green Knights and the top 5% are Earth Guardians. Stages by rating: Seedling, Sprout (1550), Sapling (1650), Grove (1800), Forest (2000).</p>
         </div>

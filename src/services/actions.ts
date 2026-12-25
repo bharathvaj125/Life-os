@@ -4,7 +4,7 @@ import type { Completion, Task, TaskProof, TaskProofStatus, User } from "@/types
 import { getTaskFor, taskApplies, taskBlockReason, tasksFor } from "@/features/gamification/tasks";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { generateNudges } from "@/lib/calculations/nudges";
-import { DAILY_GOAL_POINTS, computeStreak, dedupeKeyFor, evaluateCompletion, levelFor } from "@/lib/calculations/gamification";
+import { DAILY_GOAL_POINTS, computeStreak, dedupeKeyFor, evaluateCompletion, levelFor, proofKeyFor } from "@/lib/calculations/gamification";
 import { istDate, istHour } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import { ApiError } from "@/lib/api";
@@ -15,7 +15,7 @@ export interface TaskView extends Task {
   doneInWindow: boolean;
   /** Why it cannot be claimed right now (time window or weather), or null. */
   blockedReason: string | null;
-  /** For photo-proof tasks: where the household's photo stands. Null when none has been sent, or for ordinary tasks. */
+  /** For photo tasks: where this day's (or week's, or the one-time) photo stands. Null when none has been sent. */
   proofStatus: TaskProofStatus | null;
 }
 
@@ -45,26 +45,25 @@ export async function getActionsView(user: User, now: Date = new Date()) {
   // The forecast Open-Meteo gave us, or failing that a second provider, so the AC rule can apply even when Open-Meteo refuses our server.
   const maxC = weather ? weather.today.maxC : await getTodayMaxTemp(user.pincode);
   const hour = istHour(now);
-  const tasks: TaskView[] = tasksFor(user.equipment, user.roofAccess).map((t) => ({ ...t, doneInWindow: done.has(dedupeKeyFor(t, today)), blockedReason: taskBlockReason(t, { hour, maxC }), proofStatus: latestProofStatus(proofs, t.id) }));
+  const tasks: TaskView[] = tasksFor(user.equipment, user.roofAccess).map((t) => ({ ...t, doneInWindow: done.has(dedupeKeyFor(t, today)), blockedReason: taskBlockReason(t, { hour, maxC }), proofStatus: latestProofStatus(proofs, proofKeyFor(t, today)) }));
   return { nudges: generateNudges({ householdSize: user.householdSize, snapshots, now, weather, equipment: user.equipment, roofAccess: user.roofAccess }), tasks, progress, weather, snapshots };
 }
 
-/** The newest proof for a task decides what the card shows. */
-function latestProofStatus(proofs: TaskProof[], taskId: string): TaskProofStatus | null {
-  const mine = proofs.filter((p) => p.taskId === taskId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+/** The newest photo under this key decides what the card shows. */
+function latestProofStatus(proofs: TaskProof[], key: string): TaskProofStatus | null {
+  const mine = proofs.filter((p) => p.taskId === key).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return mine.length ? mine[mine.length - 1].status : null;
 }
 
 /**
- * Ticks a task. Tasks that need a photo cannot be ticked here: they are awarded only when an administrator
- * approves the photo, which calls this with `approvedProof`. An approved photo is already checked by a person,
- * so it is not held back by the daily points cap.
+ * Records a task. Only tasks the app itself sees (joining a challenge, running the solar estimate) come here
+ * directly; every other task is awarded when its photo is approved, which calls this with `approvedProof`.
  */
 export async function completeTask(user: User, taskId: string, now: Date = new Date(), opts: { approvedProof?: boolean } = {}): Promise<Completion> {
   const task = getTaskFor(taskId, user.equipment);
   if (!task) throw new ApiError(404, "That task does not exist.");
   if (!taskApplies(task, user.equipment, user.roofAccess)) throw new ApiError(403, "That task does not apply to your home.");
-  if (task.proof && !opts.approvedProof) throw new ApiError(403, "This one needs a photo. Send it from the Actions page and an administrator will check it.");
+  if (task.proof && !opts.approvedProof) throw new ApiError(403, "This one needs a photo. Send it from the Actions page and the AI checks it in a few seconds.");
   // Only the AC task needs the forecast, so only it pays for a weather lookup.
   const blocked = taskBlockReason(task, { hour: istHour(now), maxC: task.id === "ac-setpoint" ? await getTodayMaxTemp(user.pincode) : null });
   if (blocked) throw new ApiError(403, blocked);

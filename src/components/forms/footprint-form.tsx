@@ -8,8 +8,7 @@ import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 import { calculateFootprint } from "@/lib/calculations/footprint";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
-import type { BillSavingsBonus } from "@/lib/calculations/bill-savings";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 const num = (v: FormDataEntryValue | null) => (v === null || v === "" ? 0 : Number(v));
 
@@ -62,8 +61,12 @@ function TravelField({ name, label, hint }: { name: string; label: string; hint:
   );
 }
 
-/** Only asks about what the home has. `show` is all true when the equipment is unknown. */
-export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; show: FootprintFields }) {
+/**
+ * Cooking gas and travel for a month whose bill is already in. Electricity is never typed: it comes only from the
+ * bill (official from TNPDCL, or scanned). Only asks about what the home has; `show` is all true when the equipment
+ * is unknown.
+ */
+export function FootprintForm({ months, show }: { months: { period: string; label: string; electricityKwh: number }[]; show: FootprintFields }) {
   const { pending, error, run, router } = useAction();
   const [breakdown, setBreakdown] = useState<{
     electricityKg: number;
@@ -72,13 +75,16 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
     totalKg: number;
   } | null>(null);
   const [saved, setSaved] = useState(false);
-  const [bonus, setBonus] = useState<BillSavingsBonus | null>(null);
+
+  if (months.length === 0) {
+    return <p className="muted" style={{ margin: 0 }}>Get your bill first (above). Then add cooking gas and travel for that month here.</p>;
+  }
 
   function readInputs(form: HTMLFormElement) {
     const f = new FormData(form);
+    const period = String(f.get("period") ?? "");
     return {
-      electricityKwh: num(f.get("electricityKwh")),
-      billAmountInr: num(f.get("billAmountInr")),
+      electricityKwh: months.find((m) => m.period === period)?.electricityKwh ?? 0,
       lpgCylinders: num(f.get("lpgCylinders")),
       carKm: num(f.get("carKm")),
       bikeKm: num(f.get("bikeKm")),
@@ -87,8 +93,7 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
   }
 
   function handleFormChange(e: React.FormEvent<HTMLFormElement>) {
-    const data = readInputs(e.currentTarget);
-    const calculated = calculateFootprint(data);
+    const calculated = calculateFootprint(readInputs(e.currentTarget));
     setBreakdown({
       electricityKg: calculated.electricityKg,
       commuteKg: calculated.commuteKg,
@@ -101,12 +106,10 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.currentTarget));
     setSaved(false);
-    setBonus(null);
     await run(
-      () => callApi<{ bonus: BillSavingsBonus | null }>("/api/v1/footprint", "POST", body),
-      (data) => {
+      () => callApi("/api/v1/footprint", "POST", body),
+      () => {
         setSaved(true);
-        setBonus(data.bonus);
         router.refresh();
       }
     );
@@ -115,46 +118,17 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
   return (
     <form onSubmit={submit} onChange={handleFormChange} className="form" noValidate>
       <div className="form-grid">
-        <Field
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              Billing month
-            </span>
-          }
-          name="period"
-          type="month"
-          defaultValue={defaultPeriod}
-          max={defaultPeriod}
-          required
-          hint="Re-saving an existing month updates your previous record."
-        />
-        <Field
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              Electricity units (kWh)
-              <TermHelp termKey="kwh" />
-            </span>
-          }
-          name="electricityKwh"
-          type="number"
-          min={1}
-          step="any"
-          required
-          placeholder="e.g. 210"
-          hint="Typical: 150–250 kWh/mo (2BHK flat); 350+ kWh with summer AC."
-        />
-      </div>
-
-      <div className="form-grid">
-        <Field
-          label="Bill amount (₹, optional)"
-          name="billAmountInr"
-          type="number"
-          min={0}
-          step="any"
-          placeholder="e.g. 1450"
-          hint="Used to compute rupee/kWh tariff and rooftop solar savings."
-        />
+        <div className="field">
+          <label htmlFor="hm-period">Month</label>
+          <select id="hm-period" name="period" defaultValue={months[0].period}>
+            {months.map((m) => (
+              <option key={m.period} value={m.period}>
+                {m.label} · {m.electricityKwh} units from the bill
+              </option>
+            ))}
+          </select>
+          <small>Units come from your bill. Only gas and travel are added here.</small>
+        </div>
         {show.lpg ? (
           <Field
             label="LPG cylinders used (14.2 kg)"
@@ -171,7 +145,7 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
 
       <fieldset>
         <legend style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span>Monthly Travel &amp; Mobility (km, optional)</span>
+          <span>Travel this month (km, optional)</span>
           <TermHelp termKey="co2" />
         </legend>
         <div className="form-grid three" style={{ marginTop: "10px" }}>
@@ -200,23 +174,15 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
       {breakdown !== null ? (
         <div className="preview" aria-live="polite">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--forest-900)" }}>
-              Live Calculation Estimate:
-            </span>
+            <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--forest-900)" }}>Month total:</span>
             <strong style={{ fontSize: "18px", fontFamily: "JetBrains Mono, monospace", color: "var(--forest-900)" }}>
               {breakdown.totalKg} kg CO₂e
             </strong>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", fontSize: "12px" }}>
-            <span className="chip" style={{ background: "var(--card-bg)" }}>
-              ⚡ Electricity: {breakdown.electricityKg} kg
-            </span>
-            <span className="chip" style={{ background: "var(--card-bg)" }}>
-              🚗 Travel: {breakdown.commuteKg} kg
-            </span>
-            <span className="chip" style={{ background: "var(--card-bg)" }}>
-              🔥 LPG: {breakdown.lpgKg} kg
-            </span>
+            <span className="chip" style={{ background: "var(--card-bg)" }}>⚡ Electricity (bill): {breakdown.electricityKg} kg</span>
+            <span className="chip" style={{ background: "var(--card-bg)" }}>🚗 Travel: {breakdown.commuteKg} kg</span>
+            <span className="chip" style={{ background: "var(--card-bg)" }}>🔥 LPG: {breakdown.lpgKg} kg</span>
           </div>
         </div>
       ) : null}
@@ -226,21 +192,12 @@ export function FootprintForm({ defaultPeriod, show }: { defaultPeriod: string; 
       {saved ? (
         <div role="status" className="form-ok" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <CheckCircle2 size={18} />
-          <span>Billing month recorded successfully. Your history and trend charts are updated.</span>
-        </div>
-      ) : null}
-
-      {bonus ? (
-        <div role="status" className="callout" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Sparkles size={20} style={{ color: "var(--forest-600)", flexShrink: 0 }} />
-          <span>
-            <strong>Bill savings bonus: +{bonus.points} points.</strong> Your units fell {bonus.reductionPct}% from last month ({bonus.kwhSaved} kWh, about {bonus.impactKg} kg CO₂e avoided).
-          </span>
+          <span>Gas and travel saved. Your history and charts are updated.</span>
         </div>
       ) : null}
 
       <Button type="submit" disabled={pending} className="button-surya">
-        {pending ? "Saving Entry…" : "Save Month's Record"}
+        {pending ? "Saving…" : "Save gas and travel"}
       </Button>
     </form>
   );

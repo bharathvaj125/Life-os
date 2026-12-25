@@ -33,7 +33,7 @@ export default function PrivacyPage() {
           <h2>How it is used</h2>
           <ul>
             <li>To work out your footprint and savings, give points, and show your progress.</li>
-            <li>To check claims fairly: photos are checked automatically for the right object and for reuse, and doubtful ones are checked by a person (an administrator, or your college coordinator for campus photos).</li>
+            <li>To check claims fairly: photos are checked by AI for the right object and for reuse. A person looks only when the AI is off or cannot decide (an administrator, or your college coordinator for campus photos).</li>
             <li>Leaderboards show your name only if you opt in. You can opt out at any time under My home.</li>
             <li>A college coordinator sees the names, departments and actions of their own college&apos;s students, and can export them for the college&apos;s green audit.</li>
           </ul>

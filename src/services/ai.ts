@@ -5,12 +5,12 @@ import { z } from "zod";
 import type { AiPhotoCheck, VehicleKind } from "@/types";
 
 /**
- * Claude in LiFE-OS: it looks at proof photos before an administrator does, and writes personal suggestions from
- * the home's own figures. It is switched on by ANTHROPIC_API_KEY on the server; without it the app works as before
- * (photos go straight to the administrator, suggestions come from the built-in calculator).
+ * Claude in LiFE-OS: it reviews every proof photo, reads odometers, and writes personal suggestions from the home's
+ * own figures. It is switched on by ANTHROPIC_API_KEY on the server; without it photos wait for an administrator,
+ * odometer photos cannot be read, and suggestions come from the built-in calculator.
  *
- * Claude never decides points on its own. A photo it is sure is wrong is turned back at once with the reason, so
- * the household can send a better one; every other photo still goes to a person, with Claude's notes beside it.
+ * A clear match is approved at once; anything else goes back to the household with Claude's reason. The points for
+ * each task are fixed by the app, never by Claude (see photo-policy.ts).
  */
 
 const MODEL = "claude-opus-5-5";
@@ -31,6 +31,16 @@ const LOOK_FOR: Record<string, string> = {
   "bldc-fan": "A BLDC ceiling fan: its box, its label, or the fan fitted with a BLDC-style motor housing. Look for the words 'BLDC' or 'Brushless DC', a BEE star label, and a power rating of about 26 to 35 W. An ordinary 70 to 80 W induction fan does not count.",
   "solar-water-heater": "A solar water heater on a roof: evacuated glass tubes or a flat collector panel joined to an insulated water tank. Solar PV panels for electricity are a different thing and do not count here.",
   "solar-installed": "Rooftop solar PV: panels on a roof, or the solar inverter or its display. Read the system size in kW or the panel wattage if it is visible.",
+  "ac-setpoint": "An air conditioner's display or its remote control showing the set temperature. It should be 24, 25 or 26 °C: read the number. If it clearly shows 23 °C or lower, it does not match. A photo of the AC remote's own screen is a real photo, not a reused one.",
+  "peak-shift": "A heavy home appliance in use: a washing machine running, an electric geyser, an iron, a water pump or motor, or an electric vehicle charging.",
+  "standby-off": "Wall sockets with their switches turned off, or plugs pulled out, for devices like a TV, set-top box, Wi-Fi box or phone chargers. On Indian switch boards, check the switch is in the off position.",
+  "geyser-short": "An electric water heater (geyser), or its wall switch, switched off.",
+  "air-dry": "Clothes drying in the air: on a clothesline, a drying rack, a balcony rail or a terrace. Clothes inside a dryer do not count.",
+  "transit-day": "A bus, metro, suburban train or train ticket or pass, or the inside of a bus, metro or train. A ticket shown in a phone app counts: a photo of a phone showing a digital ticket is not a reused photo for this task.",
+  "pressure-cook": "A pressure cooker, ideally on a stove or in use.",
+  "ev-night-charge": "An electric car, scooter or bike plugged in and charging, or its charger or charging screen.",
+  "pump-midday": "A water pump or motor, or its switch or starter, switched on.",
+  "solar-selfuse": "A solar inverter's display showing power being made, or a heavy appliance such as a washing machine running in daylight in a home with solar.",
 };
 
 const photoSchema = z.object({
@@ -43,7 +53,7 @@ const photoSchema = z.object({
 });
 
 const odometerSchema = z.object({
-  readable: z.boolean().describe("True if an odometer (total km) is clearly visible and readable."),
+  readable: z.boolean().describe("True if an odometer (total km) is clearly visible and every digit can be read."),
   odometerKm: z.number().describe("The total distance shown on the odometer, in km. 0 if it cannot be read. Ignore trip meters (TRIP A/B)."),
   confidence: z.number().describe("0 to 1: how sure you are of the number."),
   seen: z.string().describe("One short sentence: what the photo shows."),
@@ -88,8 +98,14 @@ export async function checkTaskPhoto(taskId: string, taskTitle: string, dataUrl:
   }
 }
 
-/** Claude reads the odometer and compares it with the number the household typed. */
-export async function checkOdometerPhoto(vehicle: VehicleKind, typedKm: number, dataUrl: string): Promise<AiPhotoCheck | null> {
+/** What Claude read on an odometer photo: the check, and the km when it could read them. */
+export interface OdometerRead {
+  check: AiPhotoCheck;
+  km: number | null;
+}
+
+/** Claude reads the total km on an odometer photo, so nobody types a number. Null when AI is off or the call failed. */
+export async function readOdometerPhoto(vehicle: VehicleKind, dataUrl: string): Promise<OdometerRead | null> {
   const image = imageBlock(dataUrl);
   if (!aiEnabled() || !image) return null;
   try {
@@ -101,30 +117,30 @@ export async function checkOdometerPhoto(vehicle: VehicleKind, typedKm: number, 
         fallbacks: "default",
         output_config: { effort: "low", format: betaZodOutputFormat(odometerSchema) },
         system: SYSTEM,
-        messages: [{ role: "user", content: [image, { type: "text", text: `This should be the odometer of a ${vehicle === "car" ? "car" : "scooter or motorbike"}. Read the total km shown.` }] }],
+        messages: [{ role: "user", content: [image, { type: "text", text: `This should be the odometer of a ${vehicle === "car" ? "car" : "scooter or motorbike"}. Read the total km shown, without any decimal digit.` }] }],
       },
       { timeout: PHOTO_TIMEOUT_MS },
     );
     const out = res.stop_reason === "refusal" ? null : res.parsed_output;
     if (!out) return null;
-    const read = Math.round(out.odometerKm);
-    // Within 1% (or 5 km), the typed number matches what Claude read.
-    const close = out.readable && read > 0 && Math.abs(read - typedKm) <= Math.max(5, typedKm * 0.01);
-    const verdict: AiPhotoCheck["verdict"] = !out.readable ? "unclear" : close ? "matches" : "does_not_match";
-    const reason = !out.readable
-      ? "The odometer is hard to read. A sharp photo of the whole km display helps."
-      : close
-        ? `The odometer shows about ${read.toLocaleString("en-IN")} km, the same as you typed.`
-        : `The photo seems to show ${read.toLocaleString("en-IN")} km, but you typed ${typedKm.toLocaleString("en-IN")} km. Check the number and try again.`;
-    return { kind: "odometer", verdict, confidence: clamp01(out.confidence), seen: out.seen.slice(0, 300), reason, looksReused: out.looksReused, detail: out.readable ? `${read} km` : undefined, model: res.model, checkedAt: new Date().toISOString() };
+    const km = out.readable && out.odometerKm > 0 ? Math.floor(out.odometerKm) : null;
+    const check: AiPhotoCheck = {
+      kind: "odometer",
+      verdict: km === null ? "unclear" : "matches",
+      confidence: clamp01(out.confidence),
+      seen: out.seen.slice(0, 300),
+      reason: km === null ? "The km are hard to read. Take a sharp, straight photo of the whole odometer." : `The odometer shows ${km.toLocaleString("en-IN")} km.`,
+      looksReused: out.looksReused,
+      detail: km === null ? undefined : `${km} km`,
+      model: res.model,
+      checkedAt: new Date().toISOString(),
+    };
+    return { check, km };
   } catch (e) {
-    logAiError("odometer check", e);
+    logAiError("odometer read", e);
     return null;
   }
 }
-
-/** True when Claude is sure enough that the photo is wrong to send it back straight away. */
-export const clearlyWrong = (c: AiPhotoCheck | null) => Boolean(c && ((c.verdict === "does_not_match" && c.confidence >= 0.85) || (c.looksReused && c.confidence >= 0.9)));
 
 const suggestionSchema = z.object({
   summary: z.string().describe("Two short sentences in simple English: where this home's carbon comes from and the single best next step."),

@@ -12,6 +12,14 @@ export function dedupeKeyFor(task: Task, date: string): string {
   return `${task.id}:once`;
 }
 
+/**
+ * The key a task photo is stored under. A one-time task has one photo, so it is the task id. A daily or weekly
+ * habit gets a new photo each day or week, so its key is the completion's key, such as "standby-off:2026-12-26".
+ */
+export const proofKeyFor = (task: Task, date: string): string => (task.cadence === "once" ? task.id : dedupeKeyFor(task, date));
+/** The task id inside a photo key. */
+export const taskIdOfProofKey = (key: string): string => key.split(":")[0];
+
 export function impactKgOf(task: Task): number {
   return Math.round((task.kwhSaved * EMISSION_FACTORS.electricityKgPerKwh + task.kgSaved) * 100) / 100;
 }
@@ -20,8 +28,8 @@ export type Evaluation = { ok: true; dedupeKey: string; points: number; impactKg
 
 /**
  * Decides whether a completion earns points. Server-side only: the client never sets points.
- * The guard against gaming is one reward per task per cadence window. There is no daily ceiling: spamming is
- * already impossible, and unchecked tick-boxes count for much less on the leaderboards (see ranking.ts).
+ * The guard against gaming is one reward per task per cadence window, and every task needs a checked photo or is
+ * seen by the app itself. There is no daily ceiling.
  */
 export function evaluateCompletion(task: Task, existingKeys: ReadonlySet<string>, date: string): Evaluation {
   const dedupeKey = dedupeKeyFor(task, date);

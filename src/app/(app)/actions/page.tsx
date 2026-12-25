@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { CompleteTaskButton } from "@/components/actions/complete-task-button";
 import { NudgeList } from "@/components/actions/nudge-list";
 import { ProofUpload } from "@/components/actions/proof-upload";
 import { LiveWeatherNudges } from "@/components/weather/live-weather";
@@ -10,12 +9,13 @@ import { Stat } from "@/components/ui/field";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { weekStrip } from "@/lib/calculations/gamification";
 import { istDate } from "@/lib/dates";
-import { formatHour } from "@/features/gamification/tasks";
+import { formatHour, SYSTEM_TASKS } from "@/features/gamification/tasks";
 import { requireUser } from "@/lib/auth/session";
 import { num } from "@/lib/format";
 import { getActionsView, type TaskView } from "@/services/actions";
 import { deckRating, getRating } from "@/services/rating";
-import { Shield, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, Shield, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = { title: "Behavioural Nudges & Micro-Tasks" };
 
@@ -25,9 +25,27 @@ const CADENCE = {
   once: "One-Time Action",
 } as const;
 
-/** Ordinary tasks are ticked; tasks that need a photo are sent for an administrator to check. */
+/** Where the app sees a task happen by itself, so there is nothing to tick. */
+const SYSTEM_LINK: Record<string, { href: string; label: string }> = {
+  "join-challenge": { href: "/community", label: "Join a challenge on Community" },
+  "solar-estimate": { href: "/resources", label: "Run the estimate on Solar" },
+};
+
+/** Every task is proved with a photo the AI checks, except the two the app sees happen by itself. */
 function TaskControl({ task: t }: { task: TaskView }) {
-  return t.proof ? <ProofUpload taskId={t.id} points={t.points} status={t.proofStatus} done={t.doneInWindow} /> : <CompleteTaskButton taskId={t.id} done={t.doneInWindow} points={t.points} blockedReason={t.blockedReason} />;
+  if (SYSTEM_TASKS.has(t.id)) {
+    const link = SYSTEM_LINK[t.id];
+    return t.doneInWindow ? (
+      <span className="done-badge" style={{ marginTop: "12px", display: "inline-flex" }}>
+        <Check size={16} aria-hidden="true" /> <span>Done</span>
+      </span>
+    ) : (
+      <p className="muted" style={{ margin: "12px 0 0", fontSize: "13px" }}>
+        Counted by itself when you do it. <Link href={link.href}>{link.label}</Link>
+      </p>
+    );
+  }
+  return <ProofUpload taskId={t.id} points={t.points} status={t.proofStatus} done={t.doneInWindow} hint={t.photo} cadence={t.cadence} blockedReason={t.blockedReason} />;
 }
 
 export default async function ActionsPage() {
@@ -48,7 +66,7 @@ export default async function ActionsPage() {
       <p className="eyebrow">Nudges & micro-tasks</p>
       <h1>Actionable Everyday Habits</h1>
       <p className="intro">
-        Picked for your home and the time of day. Do one, tick it, earn points.
+        Picked for your home and the time of day. Do one, snap a photo, and the AI checks it in seconds.
       </p>
 
       <GameDeck
@@ -103,7 +121,7 @@ export default async function ActionsPage() {
                 <span className="chip">{CADENCE[t.cadence]}</span>
                 <span className="chip surya">+{t.points} pts</span>
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
-                {t.proof ? <span className="chip">Photo proof</span> : null}
+                {t.proof ? <span className="chip">AI-checked photo</span> : null}
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
               <More label="How we count it"><p>{t.assumption}</p></More>
@@ -124,7 +142,7 @@ export default async function ActionsPage() {
                 <span className="chip">{CADENCE[t.cadence]}</span>
                 <span className="chip surya">+{t.points} pts</span>
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
-                {t.proof ? <span className="chip">Photo proof</span> : null}
+                {t.proof ? <span className="chip">AI-checked photo</span> : null}
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
               <More label="How we count it"><p>{t.assumption}</p></More>

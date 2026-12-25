@@ -14,6 +14,9 @@ export const footprintSchema = z.object({
   publicKm: nonNegative(10000, "Public transport km").default(0),
 });
 
+/** What a household adds by hand for a month: cooking gas and travel. Electricity comes only from a bill. */
+export const householdMonthSchema = footprintSchema.omit({ electricityKwh: true, billAmountInr: true });
+
 const emailField = z.string().trim().toLowerCase().max(120, "Keep the email under 120 characters").email("Enter a valid email address");
 const passwordField = z.string().min(8, "Use at least 8 characters for the password").max(128, "Keep the password under 128 characters");
 
@@ -84,9 +87,9 @@ export const proofSchema = z.object({
   fingerprint: z.string().regex(/^[0-9a-f]{16}$/).optional(),
 });
 export const proofReviewSchema = z.object({ decision: z.enum(["approved", "rejected"]) });
+/** The km are read from the photo by the AI, so the household sends only the photo. */
 export const odometerSchema = proofSchema.extend({
   vehicle: z.enum(["car", "two-wheeler"], "Choose car or two-wheeler"),
-  reading: z.number("Enter the odometer reading").int("Enter whole kilometres").min(0, "Enter the odometer reading").max(9_999_999, "That reading is too large"),
   fingerprint: z.string().regex(/^[0-9a-f]{16}$/, "The photo could not be checked. Take it again."),
 });
 
@@ -160,6 +163,7 @@ export const billSchema = z.object({
 export const adminLoginSchema =z.object({ code: z.string().min(1, "Enter the access code").max(200) });
 
 export type FootprintBody = z.infer<typeof footprintSchema>;
+export type HouseholdMonthBody = z.infer<typeof householdMonthSchema>;
 export type OnboardingBody = z.infer<typeof onboardingSchema>;
 export type VendorBody = z.infer<typeof vendorSchema>;
 export type BillBody = z.infer<typeof billSchema>;

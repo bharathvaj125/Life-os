@@ -96,8 +96,10 @@ export interface Task {
   assumption: string;
   /** Hours of the day (India time) when the task can be claimed. Outside them the server refuses it. */
   window?: { fromHour: number; toHour: number };
-  /** Tasks that need a photo reviewed by an administrator before any points are awarded. */
+  /** Tasks that need a photo, checked by AI (or a person when AI is off), before any points are awarded. */
   proof?: "photo";
+  /** What the photo should show, in a few words for the household. */
+  photo?: string;
 }
 
 export interface Completion {

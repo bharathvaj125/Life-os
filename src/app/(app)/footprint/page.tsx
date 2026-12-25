@@ -5,12 +5,14 @@ import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
 import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 import { requireUser } from "@/lib/auth/session";
-import { formatPeriod, istPeriod } from "@/lib/dates";
+import { formatPeriod } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { plausibilityOf } from "@/lib/calculations/plausibility";
 import { getProgress } from "@/services/actions";
 import { BillScanner } from "@/components/bills/bill-scanner";
+import { SavedBills } from "@/components/bills/saved-bills";
+import { billHistory } from "@/lib/calculations/bill-history";
 import { OfficialBill } from "@/components/bills/official-bill";
 import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
@@ -31,6 +33,9 @@ export default async function FootprintPage() {
   const eq = user.equipment;
   const show = { lpg: eq ? eq.lpg : true, car: eq ? eq.petrolCar : true, bike: eq ? eq.petrolTwoWheeler : true };
   const history = [...snapshots].reverse();
+  const bills = billHistory(snapshots, scanned);
+  // Gas and travel can be added only to a month whose units came in with a bill.
+  const months = history.slice(0, 6).map((s) => ({ period: s.period, label: formatPeriod(s.period), electricityKwh: s.electricityKwh }));
   const { baselineKg, latest } = trend;
   const sinceBaseline =
     baselineKg && latest && snapshots.length > 1
@@ -52,7 +57,7 @@ export default async function FootprintPage() {
     <>
       <p className="eyebrow">Footprint tracker</p>
       <h1>Your Carbon Baseline & History</h1>
-      <p className="intro">Add each month&apos;s bill. Watch your CO₂ fall. Cut units by 5% or more and you earn a bonus.</p>
+      <p className="intro">Get each month&apos;s bill from TNPDCL. Nothing to type. See what you save, and cut units by 5% or more for a bonus.</p>
 
       {sinceBaseline !== null ? (
         <div
@@ -120,6 +125,7 @@ export default async function FootprintPage() {
 
       <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
         <OfficialBill />
+        <SavedBills history={bills} />
       </Card>
 
       <Card title="Scan your bill" className="card-accent-surya" icon={<ScanLine size={20} className="card-icon surya" style={{ margin: 0 }} />}>
@@ -136,8 +142,8 @@ export default async function FootprintPage() {
           <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>Grid: {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per unit ({EMISSION_FACTORS.version}).</p>
         </Card>
 
-        <Card title="Add / Update Monthly Entry" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-          <FootprintForm defaultPeriod={istPeriod()} show={show} />
+        <Card title="Cooking gas and travel" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+          <FootprintForm months={months} show={show} />
         </Card>
       </div>
 

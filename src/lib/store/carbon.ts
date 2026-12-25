@@ -13,7 +13,8 @@ import type { Repository } from "./repository";
 export function onCarbonRule(c: Completion): Completion {
   if (c.taskId === BILL_SAVINGS_TASK_ID) return { ...c, points: carbonPoints(c.impactKg) };
   const task = getTask(c.taskId);
-  if (task?.proof) {
+  // One-time upgrades (LED, BLDC fan, solar…) count their first-year cut. Habits keep the kg saved with them.
+  if (task?.proof && task.cadence === "once") {
     const kg = impactKgOf(task);
     return { ...c, impactKg: kg, points: carbonPoints(kg) };
   }

@@ -111,15 +111,19 @@ describe("campus actions and sample colleges", () => {
   });
 });
 
-describe("automatic photo checks", () => {
-  const check = (over: Partial<AiPhotoCheck>): AiPhotoCheck => ({ kind: "task", verdict: "matches", confidence: 0.9, seen: "an LED bulb box", reason: "", looksReused: false, model: "m", checkedAt: "2026-12-23T06:00:00.000Z", ...over });
-  it("approves only confident, fresh photos of everyday claims", () => {
-    expect(photoRoute(check({}), { highValue: false, randomPick: false })).toBe("auto");
-    expect(photoRoute(check({ confidence: 0.6 }), { highValue: false, randomPick: false })).toBe("review");
-    expect(photoRoute(check({ verdict: "unclear" }), { highValue: false, randomPick: false })).toBe("review");
-    expect(photoRoute(check({ looksReused: true }), { highValue: false, randomPick: false })).toBe("review");
-    expect(photoRoute(check({}), { highValue: true, randomPick: false })).toBe("review");
-    expect(photoRoute(check({}), { highValue: false, randomPick: true })).toBe("review");
-    expect(photoRoute(null, { highValue: false, randomPick: false })).toBe("review");
+describe("AI photo review", () => {
+  const check = (over: Partial<AiPhotoCheck>): AiPhotoCheck => ({ kind: "task", verdict: "matches", confidence: 0.85, seen: "an LED bulb box", reason: "", looksReused: false, model: "m", checkedAt: "2026-12-23T06:00:00.000Z", ...over });
+  it("approves sure matches and sends the rest back with the reason", () => {
+    expect(photoRoute(check({}), { highValue: false })).toBe("auto");
+    expect(photoRoute(check({ confidence: 0.6 }), { highValue: false })).toBe("retry");
+    expect(photoRoute(check({ verdict: "unclear" }), { highValue: false })).toBe("retry");
+    expect(photoRoute(check({ verdict: "does_not_match" }), { highValue: false })).toBe("retry");
+    expect(photoRoute(check({ looksReused: true }), { highValue: false })).toBe("retry");
+  });
+  it("asks a person only when the AI cannot decide alone", () => {
+    expect(photoRoute(null, { highValue: false })).toBe("review");
+    expect(photoRoute(check({}), { highValue: false, lookAlike: true })).toBe("review");
+    expect(photoRoute(check({}), { highValue: true })).toBe("review");
+    expect(photoRoute(check({ confidence: 0.95 }), { highValue: true })).toBe("auto");
   });
 });

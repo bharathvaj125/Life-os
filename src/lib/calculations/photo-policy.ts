@@ -1,23 +1,25 @@
 import type { AiPhotoCheck } from "@/types";
 
 /**
- * Who looks at a photo. Nobody can watch every upload, so a photo is approved automatically only when the AI
- * check is confident it shows the right thing and is not reused. A person still sees every doubtful photo, every
- * high-value claim, and a random share of the clear ones, so cheating is never safe.
+ * Who decides on a photo. The AI reviews every photo: a clear match is approved at once, anything else goes back
+ * to the household with the reason, so they can send a better photo. A person looks only when the AI is off or
+ * failed, when the photo looks like one sent before, or when a big claim is not a very sure match.
  */
 export const AUTO_APPROVE_CONFIDENCE = 0.8;
-/** Claims above this first-year saving (rooftop solar, solar water heater) always go to a person. */
+/** A big claim (rooftop solar, solar water heater, a long odometer jump) needs a surer match to skip a person. */
+export const HIGH_VALUE_CONFIDENCE = 0.9;
+/** Claims above this first-year saving count as big. */
 export const AUTO_APPROVE_MAX_KG = 300;
-/** One clear photo in this many still goes to a person, picked at random. */
-export const RANDOM_REVIEW_ODDS = 5;
-/** Odometer jumps above this since the last approved reading always go to a person. */
+/** Odometer jumps above this since the last approved reading count as big. */
 export const AUTO_APPROVE_MAX_KM = 1000;
 
-export type PhotoRoute = "auto" | "review";
+/** auto: approve now. retry: send back with the AI's reason. review: a person decides. */
+export type PhotoRoute = "auto" | "retry" | "review";
 
-export function photoRoute(check: AiPhotoCheck | null | undefined, opts: { highValue: boolean; randomPick: boolean }): PhotoRoute {
+export function photoRoute(check: AiPhotoCheck | null | undefined, opts: { highValue: boolean; lookAlike?: boolean }): PhotoRoute {
   if (!check) return "review"; // no AI key, or the check failed
-  if (check.verdict !== "matches" || check.confidence < AUTO_APPROVE_CONFIDENCE || check.looksReused) return "review";
-  if (opts.highValue || opts.randomPick) return "review";
+  if (opts.lookAlike) return "review";
+  if (check.verdict !== "matches" || check.looksReused || check.confidence < AUTO_APPROVE_CONFIDENCE) return "retry";
+  if (opts.highValue && check.confidence < HIGH_VALUE_CONFIDENCE) return "review";
   return "auto";
 }

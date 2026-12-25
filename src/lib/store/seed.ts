@@ -11,7 +11,7 @@ function rng(seed: number) {
 }
 
 const HABIT_TASKS = TASKS.filter((t) => t.cadence !== "once" && !t.window && t.points > 0);
-const PHOTO_TASKS = TASKS.filter((t) => t.proof && t.id !== "solar-installed");
+const PHOTO_TASKS = TASKS.filter((t) => t.proof && t.cadence === "once" && t.id !== "solar-installed");
 
 const NAMES = ["Karthik", "Divya", "Senthil", "Meena", "Vignesh", "Priya", "Murugan", "Lakshmi", "Arjun", "Nandhini", "Surya", "Kaviya", "Prakash", "Janani", "Dinesh", "Revathi", "Gokul", "Swathi"];
 const REGIONS: { prefix: string; pincode: string }[] = [

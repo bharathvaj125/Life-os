@@ -1,35 +1,52 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Check, Clock, XCircle } from "lucide-react";
+import { Camera, Check, Clock, ScanEye, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { callApi } from "@/lib/client-api";
 import { photoFingerprint, shrinkToJpeg } from "@/lib/image";
 import { useAction } from "@/lib/use-action";
-import type { TaskProofStatus } from "@/types";
+import type { Cadence, TaskProofStatus } from "@/types";
+
+const DONE: Record<Cadence, string> = { daily: "Done today", weekly: "Done this week", once: "Photo approved" };
 
 /**
- * The card control for tasks that need a photo. The photo is shrunk in the browser, sent once, and kept only
- * until an administrator has looked at it. Points arrive when it is approved, not when it is sent.
+ * Every task is proved with a photo. The photo is shrunk in the browser and the AI reviews it in a few seconds:
+ * a clear photo earns the points at once, anything else comes back with the reason so a better one can be sent.
+ * A person looks only when the AI is switched off or cannot decide alone.
  */
-export function ProofUpload({ taskId, points, status, done }: { taskId: string; points: number; status: TaskProofStatus | null; done: boolean }) {
+export function ProofUpload({ taskId, points, status, done, hint, cadence, blockedReason }: { taskId: string; points: number; status: TaskProofStatus | null; done: boolean; hint?: string; cadence: Cadence; blockedReason: string | null }) {
   const { pending, error, run, router } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [sent, setSent] = useState<null | "pending" | "approved">(null);
+  const [sent, setSent] = useState<null | { status: "pending" | "approved"; seen?: string }>(null);
 
-  if (done || status === "approved" || sent === "approved") {
+  if (sent?.status === "approved") {
     return (
-      <span className="done-badge" style={{ marginTop: "12px", display: "inline-flex" }}>
+      <span className="done-badge burst" style={{ marginTop: "12px", display: "inline-flex" }}>
+        <span className="burst-rays" aria-hidden="true">
+          {Array.from({ length: 10 }, (_, i) => (
+            <i key={i} style={{ ["--a" as string]: `${i * 36}deg` }} />
+          ))}
+        </span>
+        {points > 0 ? <span className="burst-points" aria-hidden="true">+{points}</span> : null}
         <Check size={16} aria-hidden="true" />
-        <span>{sent === "approved" ? `Photo checked and approved: +${points} pts` : "Photo approved"}</span>
+        <span>Checked by AI{points > 0 ? `: +${points} pts` : ""}</span>
       </span>
     );
   }
-  if (sent === "pending" || status === "pending") {
+  if (done || status === "approved") {
+    return (
+      <span className="done-badge" style={{ marginTop: "12px", display: "inline-flex" }}>
+        <Check size={16} aria-hidden="true" />
+        <span>{DONE[cadence]}</span>
+      </span>
+    );
+  }
+  if (sent?.status === "pending" || status === "pending") {
     return (
       <p className="chip warn" style={{ marginTop: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-        <Clock size={14} aria-hidden="true" /> Photo sent, waiting for an administrator
+        <Clock size={14} aria-hidden="true" /> Photo sent. A person will check it.
       </p>
     );
   }
@@ -50,9 +67,9 @@ export function ProofUpload({ taskId, points, status, done }: { taskId: string; 
     }
     const fingerprint = await photoFingerprint(image).catch(() => undefined);
     await run(
-      () => callApi<{ status: "pending" | "approved" }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image, fingerprint }),
+      () => callApi<{ status: "pending" | "approved"; seen?: string }>(`/api/v1/tasks/${taskId}/proof`, "POST", { image, fingerprint }),
       (d) => {
-        setSent(d.status === "approved" ? "approved" : "pending");
+        setSent({ status: d.status, seen: d.seen });
         router.refresh();
       },
     );
@@ -66,15 +83,28 @@ export function ProofUpload({ taskId, points, status, done }: { taskId: string; 
           <XCircle size={14} aria-hidden="true" /> The last photo was not approved. You can send another.
         </p>
       ) : null}
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.target.files?.[0])} aria-label="Choose a photo as proof" />
-      <Button type="button" disabled={pending} onClick={() => input.current?.click()} className="button-surya" style={{ width: "100%", fontSize: "14px", padding: "10px 16px" }}>
+      {hint ? (
+        <p className="proof-hint">
+          <Camera size={14} aria-hidden="true" /> {hint}
+        </p>
+      ) : null}
+      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onPick(e.target.files?.[0])} aria-label="Take a photo as proof" />
+      <Button type="button" disabled={pending || Boolean(blockedReason)} onClick={() => input.current?.click()} className="button-surya" style={{ width: "100%", fontSize: "14px", padding: "10px 16px" }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Camera size={15} /> {pending ? "Sending…" : `Send a photo for +${points} pts`}
+          {pending ? (
+            <>
+              <ScanEye size={15} /> AI is checking…
+            </>
+          ) : (
+            <>
+              <Camera size={15} /> {points > 0 ? `Photo for +${points} pts` : "Send a photo"}
+            </>
+          )}
         </span>
       </Button>
-      <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>The photo is deleted as soon as it has been reviewed.</p>
+      {blockedReason ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>{blockedReason}</p> : <p className="muted" style={{ margin: "8px 0 0", fontSize: "12px" }}>Checked by AI in seconds. The photo is deleted after.</p>}
       {localError || error ? (
-        <p role="alert" className="form-error" style={{ marginTop: "8px", fontSize: "12px" }}>
+        <p role="alert" className="form-error" style={{ marginTop: "8px", fontSize: "12.5px" }}>
           {localError ?? error}
         </p>
       ) : null}

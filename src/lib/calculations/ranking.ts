@@ -5,9 +5,9 @@ import { getTask } from "@/features/gamification/tasks";
  * Leaderboards rank what we can check more highly than what we cannot. Points a household claims stay as they are
  * (they drive levels and streaks), but the ranking score weighs each completion by the evidence behind it:
  *
- *  - an administrator-approved photo, or something the app itself saw (joining a goal, running the solar estimate): full weight
+ *  - a checked photo (by AI, or by a person), or something the app itself saw (joining a goal, running the solar estimate): full weight
  *  - a saving taken from a bill that was scanned and checks out: full weight
- *  - a tick-box habit nobody can check: a quarter of its points, or half once the household's bill has been scanned
+ *  - a tick-box habit from before habits needed photos: a quarter of its points, or half once the bill has been scanned
  */
 export const SELF_CLAIM_WEIGHT = 0.25;
 export const SELF_CLAIM_WEIGHT_BILL_SCANNED = 0.5;
@@ -16,18 +16,25 @@ export const TYPED_BILL_WEIGHT = 0.4;
 
 /** Tasks the app itself can see happen, so no one needs to be believed. */
 const SYSTEM_SEEN = new Set(["join-challenge", "solar-estimate"]);
+/**
+ * From this day (India time) daily and weekly habits need a checked photo. Habits ticked before it were never
+ * checked, so they stay self-reported; only one-time tasks always needed a photo.
+ */
+export const PHOTO_HABITS_FROM = "2026-12-26";
 
 export type Evidence = "photo" | "system" | "bill" | "self";
 
-export function evidenceOf(taskId: string): Evidence {
+/** `completedOn` is the completion's India date; leave it out to ask about a completion made today. */
+export function evidenceOf(taskId: string, completedOn?: string): Evidence {
   if (taskId === BILL_SAVINGS_TASK_ID) return "bill";
-  if (getTask(taskId)?.proof) return "photo";
   if (SYSTEM_SEEN.has(taskId)) return "system";
+  const task = getTask(taskId);
+  if (task?.proof && (task.cadence === "once" || !completedOn || completedOn >= PHOTO_HABITS_FROM)) return "photo";
   return "self";
 }
 
-export function rankingWeight(taskId: string, billScanned: boolean): number {
-  switch (evidenceOf(taskId)) {
+export function rankingWeight(taskId: string, billScanned: boolean, completedOn?: string): number {
+  switch (evidenceOf(taskId, completedOn)) {
     case "photo":
     case "system":
       return 1;
@@ -49,12 +56,12 @@ export interface RankingScore {
   selfReported: number;
 }
 
-export function rankingScore(completions: { taskId: string; points: number }[], billScanned: boolean): RankingScore {
+export function rankingScore(completions: { taskId: string; points: number; completedOn?: string }[], billScanned: boolean): RankingScore {
   let score = 0;
   let verified = 0;
   let selfReported = 0;
   for (const c of completions) {
-    const w = rankingWeight(c.taskId, billScanned);
+    const w = rankingWeight(c.taskId, billScanned, c.completedOn);
     score += c.points * w;
     if (w === 1) verified += c.points;
     else selfReported += c.points;

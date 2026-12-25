@@ -108,7 +108,7 @@ export default async function RewardsPage() {
             <li key={t.id}>
               <span>
                 {t.title}
-                <small className="muted">{t.proof ? " · photo checked" : t.cadence === "daily" ? " · each day" : t.cadence === "weekly" ? " · each week" : ""}{t.points ? "" : " · helps the grid, no CO₂ cut"}</small>
+                <small className="muted">{t.cadence === "daily" ? " · each day" : t.cadence === "weekly" ? " · each week" : ""}{t.proof ? " · photo checked by AI" : ""}{t.points ? "" : " · helps the grid, no CO₂ cut"}</small>
               </span>
               <strong>{num(t.points)}</strong>
             </li>

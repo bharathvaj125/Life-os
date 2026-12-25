@@ -1,16 +1,15 @@
 import { handle, parseBody, requireApiCitizen } from "@/lib/api";
-import { footprintSchema } from "@/lib/validation";
-import { getFootprintView, saveSnapshot } from "@/services/footprint";
+import { householdMonthSchema } from "@/lib/validation";
+import { getFootprintView, saveHouseholdMonth } from "@/services/footprint";
 
 export async function GET() {
   return handle(async () => getFootprintView((await requireApiCitizen()).id));
 }
 
-/** Saves (or replaces) one month. Totals are always computed on the server, never trusted from the client. */
+/** Cooking gas and travel for a month. Electricity comes only from a bill (official or scanned), never typed. */
 export async function POST(request: Request) {
   return handle(async () => {
     const user = await requireApiCitizen();
-    const { snapshot, bonus } = await saveSnapshot(user.id, await parseBody(request, footprintSchema));
-    return { ...snapshot, bonus };
+    return saveHouseholdMonth(user.id, await parseBody(request, householdMonthSchema));
   }, 201);
 }

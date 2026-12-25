@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evidenceOf, rankDistricts, rankingScore, rankingWeight } from "@/lib/calculations/ranking";
+import { evidenceOf, PHOTO_HABITS_FROM, rankDistricts, rankingScore, rankingWeight } from "@/lib/calculations/ranking";
 import { getTaskFor, tasksFor } from "@/features/gamification/tasks";
 import { weekStrip } from "@/lib/calculations/gamification";
 import type { Equipment } from "@/types";
@@ -10,14 +10,16 @@ describe("ranking score", () => {
   it("weighs evidence above unchecked claims", () => {
     expect(evidenceOf("led-swap")).toBe("photo");
     expect(evidenceOf("join-challenge")).toBe("system");
-    expect(evidenceOf("standby-off")).toBe("self");
-    expect(rankingWeight("led-swap", false)).toBe(1);
-    expect(rankingWeight("standby-off", false)).toBe(0.25);
-    expect(rankingWeight("standby-off", true)).toBe(0.5);
+    expect(evidenceOf("standby-off", "2026-12-01")).toBe("self");
+    expect(evidenceOf("standby-off", PHOTO_HABITS_FROM)).toBe("photo");
+    expect(rankingWeight("led-swap", false, "2026-01-01")).toBe(1);
+    expect(rankingWeight("standby-off", false, "2026-12-01")).toBe(0.25);
+    expect(rankingWeight("standby-off", true, "2026-12-01")).toBe(0.5);
+    expect(rankingWeight("standby-off", false, PHOTO_HABITS_FROM)).toBe(1);
     expect(rankingWeight("bill-savings", false)).toBeLessThan(rankingWeight("bill-savings", true));
   });
-  it("lets one approved photo outweigh several unchecked ticks", () => {
-    const ticks = rankingScore(Array.from({ length: 6 }, () => ({ taskId: "standby-off", points: 10 })), false);
+  it("lets one approved photo outweigh several old unchecked ticks", () => {
+    const ticks = rankingScore(Array.from({ length: 6 }, () => ({ taskId: "standby-off", points: 10, completedOn: "2026-12-20" })), false);
     const photo = rankingScore([{ taskId: "led-swap", points: 40 }], false);
     expect(ticks.claimed).toBe(60);
     expect(ticks.score).toBe(15);

@@ -6,6 +6,8 @@ import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
+import type { BillRow } from "@/lib/calculations/bill-history";
+import { BillChangeLine } from "./saved-bills";
 
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
@@ -50,6 +52,7 @@ interface Result {
     provenance: "app-download" | "file-upload";
   };
   bonus?: { points: number; reductionPct: number } | null;
+  change?: BillRow["change"];
 }
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
@@ -169,7 +172,8 @@ export function OfficialBill() {
                 <span>₹{result.bill.amountInr} · meter {result.bill.meterStatus ?? "status not shown"}</span>
                 <span>{result.bill.provenance === "app-download" ? "Downloaded from TNPDCL inside the app" : "Uploaded PDF from TNPDCL"}</span>
               </div>
-              {result.bonus ? <p style={{ margin: "8px 0 0" }}>+{result.bonus.points} points: your units fell {result.bonus.reductionPct}% against the bill before.</p> : null}
+              {result.change ? <p className="bill-change"><BillChangeLine change={result.change} /></p> : <p className="bill-change muted">Saved in the app. Get next month&apos;s bill to see what you saved.</p>}
+              {result.bonus ? <p style={{ margin: "6px 0 0" }}><b>+{result.bonus.points} points</b> for cutting your units {result.bonus.reductionPct}%.</p> : null}
             </>
           ) : (
             <>

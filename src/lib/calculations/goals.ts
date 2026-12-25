@@ -255,12 +255,12 @@ export function evaluateGoal(goal: Goal, ctx: GoalContext): GoalView {
       const pct = r.rating >= goal.target ? 100 : goal.target <= start ? 0 : clampPct(((r.rating - start) / (goal.target - start)) * 100);
       const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
       const gap = Math.max(0, goal.target - r.rating);
-      const photo = ctx.tasks.filter((t) => t.proof && !doneOnce(ctx, t.id)).sort((a, b) => b.points - a.points)[0];
+      const photo = ctx.tasks.filter((t) => t.proof && t.cadence === "once" && !doneOnce(ctx, t.id)).sort((a, b) => b.points - a.points)[0];
       const steps: GoalStep[] = [
         { title: r.liveScore > 0 ? `This week's round: ${r.liveScore} points so far` : "This week's round: you have not scored yet", detail: r.liveRank ? `You are #${r.liveRank} of ${r.liveOf}${r.projected !== null ? `, which would move your rating ${r.projected >= 0 ? "+" : ""}${r.projected}` : ""}. The round ends on Sunday night.` : "One action this week puts you in the round. Finishing above households rated higher than you moves you up the most.", href: "/community" },
       ];
-      if (photo) steps.push({ title: `Checked actions count in full: ${photo.title}`, detail: `A photo an administrator approves counts 100% in the round; a tick-box counts ${ctx.billScanned ? "50%" : "25%"}. This one is worth ${photo.points} points.`, href: `/actions#task-${photo.id}` });
-      if (!ctx.billScanned) steps.push({ title: "Scan your electricity bill", detail: "Then your tick-box habits count half, not a quarter.", href: "/footprint" });
+      if (photo) steps.push({ title: `One big change: ${photo.title}`, detail: `One photo, checked by AI. Worth ${photo.points} points.`, href: `/actions#task-${photo.id}` });
+      if (!ctx.billScanned) steps.push({ title: "Get your bill from TNPDCL", detail: "Bill savings then count in full.", href: "/footprint" });
       else steps.push({ title: "Play every week", detail: "Every round you play is a chance to climb.", href: "/actions" });
       return finish({
         now: `${r.rating}${r.rounds ? ` after ${r.rounds} round${r.rounds === 1 ? "" : "s"}` : " (unrated: play a round first)"}`,

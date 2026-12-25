@@ -14,17 +14,16 @@ import type { VehicleKind } from "@/types";
 const LABEL: Record<VehicleKind, string> = { car: "Car", "two-wheeler": "Two-wheeler" };
 
 /**
- * Photo of the odometer plus the number on it. The phone camera opens directly; the photo is shrunk and its
- * location data dropped before it leaves the phone. An administrator checks the photo shows the number.
+ * Photo of the odometer, and nothing to type: the AI reads the km from the photo. The phone camera opens directly;
+ * the photo is shrunk and its location data dropped before it leaves the phone.
  */
 export function OdometerUpload({ view }: { view: OdometerView }) {
   const { pending, error, run, router } = useAction();
   const input = useRef<HTMLInputElement>(null);
   const [vehicle, setVehicle] = useState<VehicleKind>(view.vehicles[0] ?? "car");
-  const [reading, setReading] = useState("");
   const [photo, setPhoto] = useState<{ image: string; fingerprint: string } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [sent, setSent] = useState<null | "pending" | "approved">(null);
+  const [sent, setSent] = useState<null | { status: "pending" | "approved"; km: number }>(null);
 
   if (view.vehicles.length === 0) {
     return <p className="muted" style={{ margin: 0 }}>Your home profile has no petrol or electric vehicle. Add one under <strong>My home</strong> to log real kilometres.</p>;
@@ -45,15 +44,12 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
 
   async function send() {
     setLocalError(null);
-    const km = Number(reading.replace(/[,\s]/g, ""));
-    if (!reading || !Number.isInteger(km) || km < 0) return setLocalError("Type the odometer reading in whole kilometres.");
     if (!photo) return setLocalError("Take a photo of the odometer first.");
     await run(
-      () => callApi<{ status: "pending" | "approved" }>("/api/v1/odometer", "POST", { vehicle, reading: km, ...photo }),
+      () => callApi<{ status: "pending" | "approved"; reading: number }>("/api/v1/odometer", "POST", { vehicle, ...photo }),
       (d) => {
-        setSent(d.status === "approved" ? "approved" : "pending");
+        setSent({ status: d.status, km: d.reading });
         setPhoto(null);
-        setReading("");
         router.refresh();
       },
     );
@@ -85,13 +81,13 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
       ))}
       {view.lastRejected && !sent ? (
         <p className="muted" style={{ margin: "0 0 8px", fontSize: "12.5px", display: "flex", gap: "6px", alignItems: "center" }}>
-          <XCircle size={14} aria-hidden="true" /> Your {LABEL[view.lastRejected.vehicle].toLowerCase()} reading of {view.lastRejected.readOn} was not approved. Make sure the number is sharp and matches what you type.
+          <XCircle size={14} aria-hidden="true" /> Your {LABEL[view.lastRejected.vehicle].toLowerCase()} reading of {view.lastRejected.readOn} was not approved. Send a sharp photo of the whole km display.
         </p>
       ) : null}
 
       {sent ? (
         <p className="chip" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Clock size={14} aria-hidden="true" /> {sent === "approved" ? "Reading checked and approved. Your scratch card is waiting." : "Sent. An administrator will check it; approved readings earn a scratch card."}
+          <Clock size={14} aria-hidden="true" /> {sent.status === "approved" ? `AI read ${sent.km.toLocaleString("en-IN")} km. Approved, and your scratch card is waiting.` : `AI read ${sent.km.toLocaleString("en-IN")} km. That is a big jump, so a person will check it.`}
         </p>
       ) : (
         <div className="odo-form">
@@ -121,19 +117,14 @@ export function OdometerUpload({ view }: { view: OdometerView }) {
             </Button>
           )}
 
-          <div className="field">
-            <label htmlFor="odo-reading">Reading on the odometer (km)</label>
-            <input id="odo-reading" inputMode="numeric" pattern="[0-9, ]*" autoComplete="off" placeholder="e.g. 24,512" value={reading} onChange={(e) => setReading(e.target.value)} />
-            <small>Type exactly what the photo shows, without the decimal digit.</small>
-          </div>
-
-          <Button type="button" disabled={pending} onClick={send} style={{ width: "100%" }}>{pending ? "Sending…" : "Send for review"}</Button>
+          {photo ? <Button type="button" disabled={pending} onClick={send} style={{ width: "100%" }}>{pending ? "AI is reading the km…" : "Send. AI reads the km"}</Button> : null}
+          <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>Nothing to type. The AI reads the km from the photo.</p>
           <FormError message={localError ?? error} />
         </div>
       )}
 
       <More label="Rules">
-        <p>Once a month is best, once a week at most. The reading can only go up; big jumps and repeated photos are refused. The photo is deleted once it is reviewed.</p>
+        <p>Once a month is best, once a week at most. The reading can only go up; repeated photos are refused and big jumps are checked by a person. The photo is deleted once it is checked.</p>
       </More>
     </div>
   );

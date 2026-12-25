@@ -3,6 +3,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import type { BillProof, User } from "@/types";
 import { ApiError } from "@/lib/api";
 import { normaliseConsumerNo, validateBill } from "@/lib/bills/validate";
+import { billHistory, type BillRow } from "@/lib/calculations/bill-history";
 import { getRepository } from "@/lib/store";
 import type { BillBody } from "@/lib/validation";
 import { saveSnapshot } from "./footprint";
@@ -70,7 +71,13 @@ export async function saveScannedBill(user: User, input: BillBody, now: Date = n
     { period: input.period, electricityKwh: input.units, billAmountInr: input.amountInr ?? existing?.billAmountInr, lpgCylinders: existing?.lpgCylinders ?? 0, carKm: existing?.carKm ?? 0, bikeKm: existing?.bikeKm ?? 0, publicKm: existing?.publicKm ?? 0 },
     now,
   );
-  return { snapshot, bonus, proof: { period: proof.period, consumerLast4: proof.consumerLast4, units: proof.units } };
+  return { snapshot, bonus, proof: { period: proof.period, consumerLast4: proof.consumerLast4, units: proof.units }, change: await billChange(user.id, input.period) };
+}
+
+/** What changed between this month's bill and the bill before it, both as saved in the app. */
+export async function billChange(userId: string, period: string): Promise<BillRow["change"]> {
+  const [snapshots, scanned] = await Promise.all([getRepository().listSnapshots(userId), scannedPeriods(userId)]);
+  return billHistory(snapshots, scanned).rows.find((r) => r.period === period)?.change ?? null;
 }
 
 /** Months whose saved units still match a scanned bill. Editing the units by hand removes the badge. */

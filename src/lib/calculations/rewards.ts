@@ -1,3 +1,4 @@
+import { PHOTO_HABITS_FROM } from "./ranking";
 import type { BillProof, Completion, OdometerReading, RewardCard, RewardKind, TaskProof } from "@/types";
 import { formatPeriod } from "@/lib/dates";
 import { BILL_SAVINGS_TASK_ID } from "./bill-savings";
@@ -114,17 +115,19 @@ export interface GreenPoints {
 }
 
 /**
- * Green points: 10 per kg of CO₂ from checked cuts only (bills with fewer units, photos an administrator approved),
+ * Green points: 10 per kg of CO₂ from checked cuts only (bills with fewer units, photos the AI or a person approved),
  * plus bonus points from scratch cards, which are luck and shown apart.
  */
-export function greenPoints(cards: RewardCard[], completions: Pick<Completion, "taskId" | "impactKg">[]): GreenPoints {
+export function greenPoints(cards: RewardCard[], completions: (Pick<Completion, "taskId" | "impactKg"> & { completedOn?: string })[]): GreenPoints {
   let billKg = 0;
   let photoKg = 0;
   for (const c of completions) {
     if (c.taskId === BILL_SAVINGS_TASK_ID) billKg += Math.max(0, c.impactKg);
     else {
       const task = getTask(c.taskId);
-      if (task?.proof) photoKg += impactKgOf(task);
+      // One-time upgrades count their first-year cut; a habit counts only once it was proved with a checked photo.
+      if (task?.proof && task.cadence === "once") photoKg += impactKgOf(task);
+      else if (task?.proof && c.completedOn && c.completedOn >= PHOTO_HABITS_FROM) photoKg += Math.max(0, c.impactKg);
     }
   }
   const fromBills = carbonPoints(billKg);

@@ -2447,6 +2447,27 @@ html[data-intro] .splash { display: grid; }
 .official-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 13px; }
 .official-checks { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; padding: 0; font-size: 12.5px; }
 .official-checks li { display: inline-flex; align-items: center; gap: 5px; }
+/* Bills kept in the app and what they saved. */
+.saved-bills { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line, rgba(0, 0, 0, 0.1)); border-radius: 14px; background: var(--card-bg); }
+.saved-bills-title { display: block; font-size: 14px; color: var(--forest-900); }
+.saved-bills-total { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 10px; font-size: 14px; color: var(--surya-700, #A15C12); }
+.saved-bills-total.good { color: var(--forest-700, #1F6B3A); }
+.saved-bills-total svg { flex: none; margin-top: 2px; }
+.saved-bills ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.saved-bills li { display: grid; grid-template-columns: minmax(96px, 1fr) auto auto; gap: 10px; align-items: center; font-size: 13px; padding: 6px 0; border-top: 1px dashed var(--line, rgba(0, 0, 0, 0.1)); }
+.saved-bills li:first-child { border-top: 0; }
+.sb-month { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+.sb-units { font-family: "JetBrains Mono", monospace; }
+.sb-change { min-width: 54px; text-align: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(0, 0, 0, 0.05); }
+.sb-change.down { background: rgba(31, 107, 58, 0.12); color: var(--forest-700, #1F6B3A); }
+.sb-change.up { background: rgba(217, 119, 36, 0.14); color: #A15C12; }
+.bill-change { margin: 8px 0 0; }
+.proof-hint { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; font-size: 12.5px; color: var(--muted-text); }
+.proof-hint svg { flex: none; margin-top: 2px; }
+.bill-read { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.bill-read div { padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.04); }
+.bill-read dt { font-size: 11.5px; color: var(--muted-text); }
+.bill-read dd { margin: 2px 0 0; font-weight: 700; font-family: "JetBrains Mono", monospace; }
 .official-checks li.ok { color: var(--forest-700, #2f6b45); }
 .official-checks li.bad { color: var(--surya-700, #a5461a); }
 

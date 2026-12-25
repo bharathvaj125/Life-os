@@ -45,7 +45,7 @@ export function buildRatingBoard(users: User[], completions: Completion[], tierO
   if (g.__lifeosRating?.key === key) return g.__lifeosRating.board;
 
   const scanned = (id: string) => tierOf(citizens.get(id) as User) !== "self_reported";
-  const rounds = groupRounds(counted.map((c) => ({ userId: c.userId, date: c.completedOn, score: c.points * rankingWeight(c.taskId, scanned(c.userId)) })));
+  const rounds = groupRounds(counted.map((c) => ({ userId: c.userId, date: c.completedOn, score: c.points * rankingWeight(c.taskId, scanned(c.userId), c.completedOn) })));
   const finished = [...rounds].filter(([ends]) => ends < liveEnds).map(([ends, entries]) => ({ ends, entries }));
   const states = replayRatings(finished);
   const liveEntries = rounds.get(liveEnds) ?? [];

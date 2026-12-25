@@ -1,3 +1,4 @@
+import { proofKeyFor, taskIdOfProofKey } from "@/lib/calculations/gamification";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,10 +75,20 @@ describe("weather rule for the AC task", () => {
 });
 
 describe("photo-proof tasks", () => {
-  it("are flagged, one-time and worth more than a daily habit", () => {
-    const proofTasks = TASKS.filter((t) => t.proof === "photo");
-    expect(proofTasks.map((t) => t.id).sort()).toEqual(["bee-appliance", "bldc-fan", "led-swap", "solar-installed", "solar-water-heater"]);
-    for (const t of proofTasks) expect(t.cadence).toBe("once");
+  it("cover every task except the two the app sees by itself, each with a photo hint", () => {
+    const noPhoto = TASKS.filter((t) => t.proof !== "photo").map((t) => t.id).sort();
+    expect(noPhoto).toEqual(["join-challenge", "solar-estimate"]);
+    for (const t of TASKS.filter((x) => x.proof)) expect(t.photo).toBeTruthy();
+  });
+  it("store one photo per day or week for habits and one for an upgrade", () => {
+    expect(proofKeyFor(task("standby-off"), "2026-12-26")).toBe("standby-off:2026-12-26");
+    expect(proofKeyFor(task("led-swap"), "2026-12-26")).toBe("led-swap");
+    expect(taskIdOfProofKey("standby-off:2026-12-26")).toBe("standby-off");
+    expect(taskIdOfProofKey("led-swap")).toBe("led-swap");
+  });
+  it("takes load-shift photos only outside the evening peak", () => {
+    expect(taskBlockReason(task("peak-shift"), { hour: 19 })).toMatch(/outside 6–10 PM/);
+    expect(taskBlockReason(task("peak-shift"), { hour: 23 })).toBeNull();
   });
   it("shows the solar-installed task only to homes that have rooftop solar", () => {
     expect(taskApplies(task("solar-installed"), { ...EMPTY_EQUIPMENT, rooftopSolar: true })).toBe(true);

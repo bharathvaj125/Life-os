@@ -41,14 +41,14 @@ export function FootprintEntryTabs({ hasBill, hasGas, hasTravel, billSlot, lpgSl
     {
       id: "bill",
       step: 1,
-      label: "Electricity",
+      label: "Bill",
       done: hasBill,
       badge: hasBill ? "Added" : "Start here",
       icon: <Landmark size={16} aria-hidden="true" />,
       guide: [
-        "Open your DISCOM / TNPDCL page below",
-        "Enter service no. (or upload PDF on web)",
-        "Units & rupees save automatically",
+        "Open your TNPDCL / DISCOM page below",
+        "Enter your consumer number there",
+        "Send the bill in: units & ₹ save themselves",
       ],
     },
     {
@@ -67,7 +67,7 @@ export function FootprintEntryTabs({ hasBill, hasGas, hasTravel, billSlot, lpgSl
     {
       id: "odometer",
       step: 3,
-      label: "Vehicle Km",
+      label: "Travel",
       done: hasTravel,
       badge: hasTravel ? "Added" : "Optional",
       icon: <Gauge size={16} aria-hidden="true" />,

@@ -23,7 +23,7 @@
 ---
 
 > [!NOTE]
-> **Try it in 30 seconds.** Open the [live app](https://life-os-catalyx.onrender.com) and press a demo card on the welcome screen: **Kavya Raman** or **Arun Kumar** (Tamil Nadu homes), **Harika Reddy** (an Andhra Pradesh home on a smart meter), or **Sunrise Solar** (installer). Demo accounts use sample data and are labelled as demos everywhere. The server is on a free plan, so the first load after a quiet spell can take about a minute.
+> **Try it in 30 seconds.** Open the [live app](https://life-os-catalyx.onrender.com) and press a demo card on the welcome screen: **Kavya Raman** or **Arun Kumar** (Tamil Nadu homes), **Harika Reddy** (an Andhra Pradesh home on a smart meter), or **Sunrise Solar** (installer). Demo accounts use sample data and are labelled as demos everywhere. The server is on a free plan, so the first load after a quiet spell can take about a minute. For a guided five-minute tour, see [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
 
 ## At a glance
 
@@ -37,12 +37,20 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screens/home.jpg" alt="Overview screen with the home drawing, the day's solar hours and the evening peak" width="100%" /><br /><b>Overview</b></td>
-    <td align="center"><img src="docs/screens/rewards.jpg" alt="Rewards screen: green points from checked carbon cuts" width="100%" /><br /><b>Rewards</b></td>
+    <td align="center" width="50%"><img src="docs/screens/home.jpg" alt="Home screen: this month's footprint, Green Rating, streak, scratch cards and today's three steps" width="100%" /><br /><b>Home</b>: footprint, rating and today's three steps</td>
+    <td align="center" width="50%"><img src="docs/screens/footprint.jpg" alt="Footprint screen with three tabs: 1. Bill, 2. Gas SMS, 3. Travel, and the official TNPDCL bill card" width="100%" /><br /><b>Footprint</b>: bill, gas SMS and travel in three tabs</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screens/solar.jpg" alt="Rooftop solar planner for a Tamil Nadu home" width="100%" /><br /><b>Rooftop solar</b></td>
-    <td align="center"><img src="docs/screens/campus.jpg" alt="Campus screen with points, checked CO₂ and event check-in" width="100%" /><br /><b>Campus</b></td>
+    <td align="center"><img src="docs/screens/cuts.jpg" alt="The home's biggest carbon cuts, ranked by kg of CO₂ a year with rupee savings and upfront cost" width="100%" /><br /><b>Biggest cuts</b>: ranked by kg CO₂, with real ₹</td>
+    <td align="center"><img src="docs/screens/goals.jpg" alt="Personal goals with progress read from the home's own bills and actions" width="100%" /><br /><b>Goals</b>: progress from the home's own data</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screens/rewards.jpg" alt="Rewards: green points from checked carbon cuts, scratch cards and the Green Home certificate" width="100%" /><br /><b>Rewards</b>: points only for checked cuts</td>
+    <td align="center"><img src="docs/screens/community.jpg" alt="Community challenges across Tamil Nadu with shared goals" width="100%" /><br /><b>Community</b>: shared goals and fair boards</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screens/solar.jpg" alt="Rooftop solar planner for a Tamil Nadu home" width="100%" /><br /><b>Rooftop solar</b>: roof, subsidy and payback</td>
+    <td align="center"><img src="docs/screens/campus.jpg" alt="Campus screen: join a verified college, events with a rotating QR code" width="100%" /><br /><b>Campus</b>: verified colleges and QR check-in</td>
   </tr>
 </table>
 
@@ -109,7 +117,7 @@ Six principles shaped every screen and every line of the server.
 
 ```mermaid
 flowchart LR
-  A["Sign up<br/>Google or email"] --> B["4 questions<br/>PIN, people, home, roof"]
+  A["Sign up<br/>Google or email"] --> B["Your home<br/>PIN, people, roof, equipment"]
   B --> C["Electricity bill<br/>TNPDCL PDF or DISCOM page"]
   C --> D["Gas refill SMS<br/>found in the inbox"]
   D --> E["Footprint<br/>kg CO₂ a month"]
@@ -143,9 +151,11 @@ flowchart LR
 <details open>
 <summary><b>For households</b></summary>
 
-- **First-time setup.** Bill, gas SMS, footprint, in that order. Skippable, with a reminder banner until done.
+- **Easy to find your way.** Five tabs at the bottom: **Home, Footprint, Actions, Solar** and **More**. Goals, rewards, Cleanest Hour, community, campus, installers, quotes and the home profile are one tap away in More.
+- **Short sign-up, then a guided setup.** Sign-up asks only for the account, the home and its equipment. Setup then takes the bill, the gas SMS and shows the footprint, in that order. Each step can be skipped, with a reminder banner until done.
+- **One place to add data.** The footprint page has three tabs, **1. Bill**, **2. Gas SMS** and **3. Travel**, each with three short steps and a tick once it is added.
 - **Official bills, nothing typed.** In Tamil Nadu the Android app opens TNPDCL's **e-Invoice** (any month since October 2023) and **Quick Pay** pages inside the app and sends the bill PDF straight in. On the web the household uploads the PDF. In Andhra Pradesh the app opens the DISCOM's bill or smart-meter page and sends the page for checking.
-- **Gas from the refill SMS.** On Android, **Find my gas SMS** picks refill messages from the inbox (last 4 months) and shows them first; nothing is sent until the household taps Add. An SMS can also be shared or pasted.
+- **Gas from the refill SMS.** On Android, **Find my gas SMS** picks refill messages from the inbox (last 4 months) and shows them first; nothing is sent until the household taps Add. An SMS can also be shared or pasted. Every home can add one: a checked refill marks the home as cooking with LPG, so gas tips and the gas footprint follow.
 - **Footprint and history.** Monthly electricity, gas and travel, per person, with trends and a bill history that shows units, rupees and CO₂ saved since the first bill.
 - **Biggest cuts for this home.** Ranked by kg of CO₂ a year, with real rupee savings on the TNERC slabs (zero while the home is inside its free units) and upfront cost.
 - **AI energy coach.** A short plan built from the home's own figures. Every kg and rupee comes from the calculator, never from the model.
@@ -333,7 +343,7 @@ flowchart LR
 ```text
 src/
   app/(public)/         welcome, sign-in, sign-up, how it works, privacy, certificate check
-  app/(app)/            signed-in screens: setup, overview, footprint, actions, goals, rewards,
+  app/(app)/            signed-in screens: setup, home, footprint, actions, goals, rewards,
                         cleanest hour, community, campus, solar, installer, admin
   app/api/v1/           route handlers
   components/           UI by feature: bills, lpg, odometer, rewards, solar, campus, charts, ui

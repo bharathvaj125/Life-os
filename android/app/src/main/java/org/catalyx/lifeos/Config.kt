@@ -20,28 +20,13 @@ object Config {
     /** TNPDCL's pages, as linked from https://www.tnpdcl.org/en/tnpdcl/. Keep in step with TNPDCL_SERVICES in src/lib/bills/tnpdcl.ts. */
     val TNPDCL_PAGES: Map<String, TnpdclPage> = listOf(
         TnpdclPage(
+            "einvoice", "Bill PDF (e-Invoice)", "https://www.tnebnet.org/awp/einvoice",
+            "Enter your consumer number, registered mobile number and the bill month to download the bill PDF.",
+            payment = false, billCheck = true,
+        ),
+        TnpdclPage(
             "quickpay", "Quick Pay", "https://www.tnebnet.org/qwp/qpay",
             "Enter your service connection number and the CAPTCHA. You can pay the bill or download it.",
-            payment = true, billCheck = true,
-        ),
-        TnpdclPage(
-            "einvoice", "Bill PDF (e-Invoice)", "https://www.tnebnet.org/awp/einvoice",
-            "Enter your service connection number to download the bill as a PDF.",
-            payment = false, billCheck = true,
-        ),
-        TnpdclPage(
-            "billstatus", "Bill status", "https://www.tnebltd.gov.in/BillStatus/billstatus.xhtml",
-            "Enter your service connection number, registered mobile number and the CAPTCHA to see the latest bill.",
-            payment = false, billCheck = true,
-        ),
-        TnpdclPage(
-            "ereceipt", "Payment receipts", "https://www.tnebnet.org/awp/ereceipt",
-            "Download the receipt for a bill you paid online. Receipts are saved to your phone.",
-            payment = false, billCheck = false,
-        ),
-        TnpdclPage(
-            "payonline", "My TNPDCL account", "https://www.tnebnet.org/awp/login",
-            "Log in with your TNPDCL account to pay and see past bills and payments.",
             payment = true, billCheck = true,
         ),
     ).associateBy { it.key }
@@ -64,7 +49,6 @@ object Config {
         ApPage("apcpdcl-smart", "APCPDCL", "APCPDCL smart meter", "https://cportal.aeslami-apcp.com/", "Log in with your consumer ID and password. Open your usage, then tap Send this page."),
         ApPage("apcpdcl-bill", "APCPDCL", "APCPDCL bill", "https://www.apcpdcl.in/ConsumerDashboard/serviceDetails.jsp", "Enter your service number and the sum shown. When the bill details show, tap Send this page."),
         ApPage("apspdcl-bill", "APSPDCL", "APSPDCL bill", "https://www.apspdcl.in/ConsumerDashboard/serviceDetails.jsp", "Enter your 13-digit service number, mobile number and the sum shown. When the bill details show, tap Send this page."),
-        ApPage("apspdcl-login", "APSPDCL", "APSPDCL account", "https://www.apspdcl.in/ConsumerDashboard/login.jsp", "Log in, open your consumption or bill page, then tap Send this page."),
         ApPage("apepdcl-bill", "APEPDCL", "APEPDCL bill", "https://www.apeasternpower.com/viewBillDetailsMain", "Enter your service number. When the bill details show, tap Send this page."),
     ).associateBy { it.key }
 

@@ -13,7 +13,7 @@ import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
   openTnpdcl(): void;
-  /** App 0.2.0 and newer: open one of TNPDCL's pages (Quick Pay, e-Invoice, bill status, receipts, account). */
+  /** App 0.2.0 and newer: open one of TNPDCL's bill pages (e-Invoice or Quick Pay). */
   openTnpdclPage?(key: TnpdclServiceKey): void;
   /** JSON {"base64": "...", "sourceUrl": "...", "fileName": "..."} of the bill the app just downloaded, or "" when none. */
   takeBill(): string;
@@ -221,16 +221,16 @@ export function OfficialBill() {
 }
 
 /**
- * TNPDCL's own pages for paying, the bill PDF, bill status and receipts. In the Android app they open inside the app
- * (receipts and bills can be saved to the phone); in a browser they open in a new tab.
+ * TNPDCL's own pages that give the bill PDF. In the Android app they open inside the app and the bill is checked
+ * there; in a browser they open in a new tab.
  */
 function TnpdclServices({ inApp }: { inApp: boolean }) {
   const canOpen = useSyncExternalStore(noop, () => typeof window.LifeOsAndroid?.openTnpdclPage === "function", () => false);
   return (
     <div className="tnpdcl-services">
-      <strong className="tnpdcl-services-title">TNPDCL services</strong>
+      <strong className="tnpdcl-services-title">Where to get your bill</strong>
       {inApp && !canOpen ? (
-        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to pay, download bill PDFs and receipts inside the app.</p>
+        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to download bill PDFs inside the app.</p>
       ) : null}
       <ul>
         {TNPDCL_SERVICES.map((s) => (
@@ -252,7 +252,7 @@ function TnpdclServices({ inApp }: { inApp: boolean }) {
         ))}
       </ul>
       <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-        These are TNPDCL&apos;s official pages. LiFE-OS never sees your payment details.
+        These are TNPDCL&apos;s official pages. LiFE-OS only reads the bill PDF, never your payment details.
       </p>
     </div>
   );

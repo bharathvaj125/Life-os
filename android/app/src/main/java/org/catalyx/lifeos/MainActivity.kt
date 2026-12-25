@@ -209,7 +209,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun openTnpdcl() = openTnpdclPage(Config.DEFAULT_PAGE.key)
 
-        /** Opens one of TNPDCL's pages by key: quickpay, einvoice, billstatus, ereceipt or payonline. */
+        /** Opens one of TNPDCL's bill pages by key: einvoice or quickpay. */
         @JavascriptInterface
         fun openTnpdclPage(key: String) {
             val page = Config.TNPDCL_PAGES[key] ?: return

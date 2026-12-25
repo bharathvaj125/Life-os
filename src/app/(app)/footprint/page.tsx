@@ -273,11 +273,7 @@ export default async function FootprintPage() {
                         <span className="chip" style={{ marginTop: "6px" }}><BadgeCheck size={12} aria-hidden="true" /> {scanned.get(s.period)?.official ? "Official TNPDCL bill" : scanned.get(s.period)?.issuer ? `${scanned.get(s.period)?.issuer} page` : "Bill checked"} · ••••{scanned.get(s.period)?.last4}</span>
                         {scanned.get(s.period)?.estimated ? <span className="chip warn" style={{ marginTop: "6px", marginLeft: "6px" }} title="The meter was not read, so TNPDCL estimated the units">Units estimated</span> : null}
                       </div>
-                    ) : (
-                      <div>
-                        <span className="chip warn" style={{ marginTop: "6px", opacity: 0.85 }}>Self-reported</span>
-                      </div>
-                    )}
+                    ) : null}
                     {plausibilityOf(s.electricityKwh, user.householdSize).plausible ? null : (
                       <div>
                         <span className="chip warn" style={{ marginTop: "6px" }} title={`Below ${plausibilityOf(s.electricityKwh, user.householdSize).minKwh} kWh for ${user.householdSize} people`}>Unusually low for {user.householdSize} {user.householdSize === 1 ? "person" : "people"}</span>

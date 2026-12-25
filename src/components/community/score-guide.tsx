@@ -14,7 +14,7 @@ const EVIDENCE_LABEL: Record<Evidence, string> = {
   photo: "Admin-checked photo",
   system: "The app saw it",
   bill: "From your bills",
-  self: "Self-reported",
+  self: "Old tick-box entry",
 };
 
 const pct = (w: number) => `${Math.round(w * 100)}%`;
@@ -39,11 +39,9 @@ export function ScoreGuide() {
             <tr><th>How it is backed</th><th>Counts on leaderboard</th></tr>
           </thead>
           <tbody>
-            <tr><td>Photo an admin approved, or something the app saw (joining a goal, running the solar estimate)</td><td><b>100%</b></td></tr>
-            <tr><td>Saving taken from bills you scanned</td><td><b>100%</b></td></tr>
-            <tr><td>Saving taken from numbers you only typed</td><td><b>{pct(TYPED_BILL_WEIGHT)}</b></td></tr>
-            <tr><td>Tick-box habit nobody can check, bill not scanned</td><td><b>{pct(SELF_CLAIM_WEIGHT)}</b></td></tr>
-            <tr><td>Tick-box habit, once your bill is scanned</td><td><b>{pct(SELF_CLAIM_WEIGHT_BILL_SCANNED)}</b></td></tr>
+            <tr><td>Photo checked by AI or a person, or something the app saw (joining a goal, running the solar estimate)</td><td><b>100%</b></td></tr>
+            <tr><td>Saving taken from bills that came from the electricity company</td><td><b>100%</b></td></tr>
+            <tr><td>Old entries from before every action needed a photo, kept at {pct(SELF_CLAIM_WEIGHT)} to {pct(SELF_CLAIM_WEIGHT_BILL_SCANNED)} (bills typed in then: {pct(TYPED_BILL_WEIGHT)})</td><td><b>{pct(SELF_CLAIM_WEIGHT)}–{pct(SELF_CLAIM_WEIGHT_BILL_SCANNED)}</b></td></tr>
           </tbody>
         </table>
 

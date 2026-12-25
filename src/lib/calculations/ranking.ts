@@ -20,7 +20,7 @@ const SYSTEM_SEEN = new Set(["join-challenge", "solar-estimate"]);
  * From this day (India time) daily and weekly habits need a checked photo. Habits ticked before it were never
  * checked, so they stay self-reported; only one-time tasks always needed a photo.
  */
-export const PHOTO_HABITS_FROM = "2026-12-26";
+export const PHOTO_HABITS_FROM = "2026-12-25";
 
 export type Evidence = "photo" | "system" | "bill" | "self";
 

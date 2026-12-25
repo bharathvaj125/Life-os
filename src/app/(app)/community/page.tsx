@@ -130,15 +130,6 @@ export default async function CommunityPage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-          <span style={{ fontSize: "16px" }}>⚪</span>
-          <div>
-            <strong style={{ fontSize: "13px", color: "var(--forest-900)" }}>Self-Reported:</strong>
-            <div style={{ fontSize: "12px", color: "var(--muted-text)" }}>
-              Figures typed in by the citizen. Months that look unusually low for the household size are flagged.
-            </div>
-          </div>
-        </div>
       </div>
 
       <LeaderboardOptIn optedIn={user.leaderboardOptIn} />

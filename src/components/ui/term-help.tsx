@@ -56,13 +56,13 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
   },
   bill_verified: {
     title: "Bill-checked tier",
-    explanation: "The citizen scanned their electricity bill: the meter readings add up to the billed units and the same bill cannot be used by two accounts.",
+    explanation: "The bill came from the electricity company itself (a TNPDCL bill PDF, or an Andhra Pradesh DISCOM page) and was checked on our server: the readings add up and the same bill cannot be used by two accounts.",
     practicalTip: "This proves the bill is consistent, not that it is genuine. Confirming with the DISCOM is the next step.",
   },
   self_reported: {
-    title: "Citizen Self-Reported Tier",
-    explanation: "Figures typed in by the citizen. Months that look unusually low for the household size are flagged.",
-    practicalTip: "Great for quick personal tracking and privacy preservation.",
+    title: "No bill yet",
+    explanation: "This home has not brought in a bill from its electricity company yet. Nothing in LiFE-OS is typed in: its actions still count only with a checked photo.",
+    practicalTip: "Bring in your bill from TNPDCL, or your DISCOM page in Andhra Pradesh, to get the Bill-checked tag.",
   },
 };
 

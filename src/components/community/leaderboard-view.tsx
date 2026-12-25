@@ -270,19 +270,6 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
             🟡 Bill-checked
           </button>
 
-          <button
-            type="button"
-            onClick={() => setTier("self_reported")}
-            className="chip"
-            style={{
-              cursor: "pointer",
-              background: tier === "self_reported" ? "var(--muted-text)" : "var(--sand-50)",
-              color: tier === "self_reported" ? "var(--on-accent)" : "var(--muted-text)",
-              borderColor: tier === "self_reported" ? "var(--muted-text)" : "var(--sand-200)",
-            }}
-          >
-            ⚪ Self-Reported
-          </button>
         </div>
       </div>
 
@@ -395,9 +382,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
                           🟡 Bill-checked
                         </span>
                       ) : (
-                        <span className="chip" style={{ background: "var(--sand-50)", color: "var(--muted-text)", borderColor: "var(--sand-200)", fontSize: "11px" }}>
-                          ⚪ Self-Reported
-                        </span>
+                        <span className="muted" style={{ fontSize: "12px" }} title="This home has not brought in a bill from its electricity company yet">No bill yet</span>
                       )}
                     </td>
                     <td>
@@ -419,8 +404,8 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
                               {r.ratingDelta >= 0 ? <ArrowUpRight size={12} aria-hidden="true" /> : <ArrowDownRight size={12} aria-hidden="true" />}{Math.abs(r.ratingDelta)}
                             </span>
                           ) : null}
-                          <div className="score-split" title="Weekly rounds played, and all-time points backed by evidence against self-reported">
-                            {r.rounds} round{r.rounds === 1 ? "" : "s"} · {num(r.verifiedPoints)} backed · {num(r.selfPoints)} self-reported
+                          <div className="score-split" title="Weekly rounds played, and all-time points from checked photos and bills">
+                            {r.rounds} round{r.rounds === 1 ? "" : "s"} · {num(r.verifiedPoints)} checked points
                           </div>
                         </>
                       ) : (

@@ -55,15 +55,12 @@ export const TNPDCL_QUICKPAY_URL = "https://www.tnebnet.org/qwp/qpay";
 export type TnpdclServiceKey = "quickpay" | "payonline" | "billstatus" | "einvoice" | "ereceipt";
 
 /**
- * TNPDCL's own consumer pages, as linked from the Payment and Billing menus of https://www.tnpdcl.org/en/tnpdcl/
+ * TNPDCL's own consumer pages for downloading bill PDFs, as linked from https://www.tnpdcl.org/en/tnpdcl/
  * (checked 22 Dec 2026). Keep keys and addresses in step with TNPDCL_PAGES in the Android app's Config.kt.
  */
 export const TNPDCL_SERVICES: { key: TnpdclServiceKey; title: string; what: string; url: string }[] = [
-  { key: "quickpay", title: "Quick Pay", what: "Pay the bill with only your service number. You can also download the bill here.", url: TNPDCL_QUICKPAY_URL },
-  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Download your bill as a PDF.", url: "https://www.tnebnet.org/awp/einvoice" },
-  { key: "billstatus", title: "Bill status", what: "See the latest bill amount and due date. Needs your registered mobile number.", url: "https://www.tnebltd.gov.in/BillStatus/billstatus.xhtml" },
-  { key: "ereceipt", title: "Payment receipts", what: "Download receipts for bills you paid online.", url: "https://www.tnebnet.org/awp/ereceipt" },
-  { key: "payonline", title: "My TNPDCL account", what: "Log in to pay and see past bills and payments for all your connections.", url: "https://www.tnebnet.org/awp/login" },
+  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Download your latest bill as a PDF.", url: "https://www.tnebnet.org/awp/einvoice" },
+  { key: "payonline", title: "My TNPDCL account", what: "Log in to download past bills for your connections.", url: "https://www.tnebnet.org/awp/login" },
 ];
 
 export function isTnpdclHost(url: string): boolean {

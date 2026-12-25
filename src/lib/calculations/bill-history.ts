@@ -1,5 +1,5 @@
 import type { Snapshot } from "@/types";
-import { EMISSION_FACTORS } from "./emission-factors";
+import { effectiveElectricityKgPerKwh } from "./emission-factors";
 
 /** One saved bill, as a month: units and rupees a month (a two-month bill is halved), and the change since the bill before. */
 export interface BillRow {
@@ -30,7 +30,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
  */
 export function billHistory(snapshots: Snapshot[], bills: ReadonlyMap<string, { official: boolean; units?: number; amountInr?: number; days?: number }>): BillHistory {
   const backed = snapshots.filter((s) => bills.has(s.period)).sort((a, b) => a.period.localeCompare(b.period));
-  const kgPerKwh = EMISSION_FACTORS.electricityKgPerKwh;
+  const kgPerKwh = effectiveElectricityKgPerKwh();
   const rows: BillRow[] = backed.map((s, i) => {
     const prev = backed[i - 1];
     const inr = s.billAmountInr ?? undefined;

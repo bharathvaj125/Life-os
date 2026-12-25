@@ -4,7 +4,7 @@ import { EMISSION_FACTORS, type EmissionFactors } from "./emission-factors";
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export function calculateFootprint(input: FootprintInput, factors: EmissionFactors = EMISSION_FACTORS): FootprintBreakdown {
-  const electricity = input.electricityKwh * factors.electricityKgPerKwh;
+  const electricity = input.electricityKwh * factors.electricityKgPerKwh * (1 + factors.gridLossPct);
   const commute = input.carKm * factors.carKgPerKm + input.bikeKm * factors.bikeKgPerKm + input.publicKm * factors.publicKgPerKm;
   const lpg = input.lpgCylinders * factors.lpgKgPerCylinder;
   return {

@@ -14,12 +14,12 @@ const input = { electricityKwh: 200, lpgCylinders: 1, carKm: 100, bikeKm: 0, pub
 const snap = (period: string, kwh: number, extra: Partial<Snapshot> = {}): Snapshot => ({ ...input, ...calculateFootprint({ ...input, electricityKwh: kwh }), electricityKwh: kwh, id: period, userId: "u", period, createdAt: "", ...extra });
 
 describe("footprint", () => {
-  it("adds electricity, travel and LPG using the stated factors", () => {
+  it("adds electricity (with 10% grid/wiring loss), travel and LPG using the stated factors", () => {
     const f = calculateFootprint(input);
-    expect(f.electricityKg).toBe(142);
+    expect(f.electricityKg).toBe(156.2); // 200 x 0.71 x 1.10
     expect(f.commuteKg).toBe(17);
     expect(f.lpgKg).toBe(42.3);
-    expect(f.totalKg).toBe(201.3);
+    expect(f.totalKg).toBe(215.5);
   });
   it("is zero for a household that reports nothing", () => {
     expect(calculateFootprint({ electricityKwh: 0, lpgCylinders: 0, carKm: 0, bikeKm: 0, publicKm: 0 }).totalKg).toBe(0);
@@ -27,7 +27,7 @@ describe("footprint", () => {
   it("reports change versus the previous month and the baseline", () => {
     const t = trendOf([snap("2026-09", 200), snap("2026-10", 100)]);
     expect(t.changePct).toBeLessThan(0);
-    expect(t.baselineKg).toBe(201.3);
+    expect(t.baselineKg).toBe(215.5);
   });
   it("has no change with a single month", () => {
     expect(trendOf([snap("2026-10", 200)]).changePct).toBeUndefined();

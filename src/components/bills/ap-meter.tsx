@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, ExternalLink, Gauge, Send } from "lucide-react";
 import { AP_DISCOMS, AP_PAGES, type ApDiscom } from "@/lib/bills/ap-discoms";
-import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
+import { effectiveElectricityKgPerKwh } from "@/lib/calculations/emission-factors";
 import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
@@ -60,7 +60,7 @@ export function ApMeter({ suggested }: { suggested: ApDiscom | null }) {
     };
   }, [receive]);
 
-  const kg = (units: number) => Math.round(units * EMISSION_FACTORS.electricityKgPerKwh * 10) / 10;
+  const kg = (units: number) => Math.round(units * effectiveElectricityKgPerKwh() * 10) / 10;
 
   return (
     <div className="ap-meter">

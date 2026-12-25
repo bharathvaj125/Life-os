@@ -3,7 +3,7 @@ import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { LpgSms } from "@/components/lpg/lpg-sms";
 import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
-import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
+import { EMISSION_FACTORS, effectiveElectricityKgPerKwh } from "@/lib/calculations/emission-factors";
 import { requireUser } from "@/lib/auth/session";
 import { formatPeriod } from "@/lib/dates";
 import { num } from "@/lib/format";
@@ -86,7 +86,7 @@ export default async function FootprintPage() {
             <div>
               <span>Electricity</span>
               <b>{num(latest.electricityKg)} kg</b>
-              <small>{num(latest.electricityKwh)} units a month × {EMISSION_FACTORS.electricityKgPerKwh} kg</small>
+              <small>{num(latest.electricityKwh)} units a month × {effectiveElectricityKgPerKwh()} kg (incl. {Math.round(EMISSION_FACTORS.gridLossPct * 100)}% loss)</small>
             </div>
             {show.lpg ? (
               <div>
@@ -197,7 +197,7 @@ export default async function FootprintPage() {
       <div className="split">
         <Card title="Emissions Trajectory" className="card-accent-green" icon={<BarChart3 size={20} className="card-icon" style={{ margin: 0 }} />}>
           <ImpactChart data={snapshots.map((s) => ({ label: formatPeriod(s.period), kgCO2e: s.totalKg }))} />
-          <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>Grid: {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per unit ({EMISSION_FACTORS.version}).</p>
+          <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>Grid: {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per unit + {Math.round(EMISSION_FACTORS.gridLossPct * 100)}% grid/wire loss = {effectiveElectricityKgPerKwh()} kg/unit ({EMISSION_FACTORS.version}).</p>
         </Card>
 
         <Card title="Cooking gas and travel" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
@@ -296,7 +296,7 @@ export default async function FootprintPage() {
         <p>Official emission factors applied to what you enter:</p>
         <ul>
           <li>
-            <strong>Grid Electricity:</strong> {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per kWh the national grid average from the Central Electricity Authority (CEA) CO₂ Baseline Database, FY 2024-25 ({EMISSION_FACTORS.version}). (1 t CO₂/MWh = 1 kg CO₂/kWh).
+            <strong>Grid Electricity:</strong> {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂ per kWh from the Central Electricity Authority (CEA) CO₂ Baseline Database, FY 2024-25, plus a {Math.round(EMISSION_FACTORS.gridLossPct * 100)}% transmission, distribution &amp; wiring loss allowance (effective {effectiveElectricityKgPerKwh()} kg CO₂/kWh, {EMISSION_FACTORS.version}).
           </li>
           <li>
             <strong>Vehicle Travel:</strong> Four-wheeler petrol/diesel at {EMISSION_FACTORS.carKgPerKm} kg CO₂/km; two-wheeler motorcycle/scooter at {EMISSION_FACTORS.bikeKgPerKm} kg CO₂/km; public transport (bus/metro) at {EMISSION_FACTORS.publicKgPerKm} kg CO₂/km.

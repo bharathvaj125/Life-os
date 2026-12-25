@@ -12,7 +12,7 @@ describe("bill history", () => {
     expect(h.rows[0].change).toBeNull();
     expect(h.rows[2].change).toMatchObject({ since: "2026-11", kwh: -20, pct: -10, inr: -150 });
     expect(h.saved).toMatchObject({ since: "2026-10", bills: 2, kwh: 60, inr: 450 });
-    expect(h.saved!.kg).toBeCloseTo(60 * 0.71, 0);
+    expect(h.saved!.kg).toBeCloseTo(60 * 0.71 * 1.1, 0);
   });
   it("counts a month above the first bill against the total", () => {
     const bills = new Map([["2026-10", { official: true }], ["2026-11", { official: true }]]);
@@ -25,6 +25,6 @@ describe("bill history", () => {
   it("keeps what the bill printed, and the CO₂ a month", () => {
     const h = billHistory([snap("2026-11", 15.8, 230)], new Map([["2026-11", { official: true, units: 31, amountInr: 452, days: 59 }]]));
     expect(h.rows[0].printed).toEqual({ units: 31, inr: 452, days: 59 });
-    expect(h.rows[0].kg).toBe(11.2);
+    expect(h.rows[0].kg).toBe(12.3); // 15.8 x 0.781
   });
 });

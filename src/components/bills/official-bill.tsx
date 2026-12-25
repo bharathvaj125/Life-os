@@ -8,7 +8,7 @@ import { More } from "@/components/ui/more";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 import type { BillRow } from "@/lib/calculations/bill-history";
 import { BillChangeLine } from "./saved-bills";
-import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
+import { EMISSION_FACTORS, effectiveElectricityKgPerKwh } from "@/lib/calculations/emission-factors";
 
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
@@ -62,7 +62,8 @@ interface Result {
   change?: BillRow["change"];
 }
 
-const GRID = EMISSION_FACTORS.electricityKgPerKwh;
+const GRID = effectiveElectricityKgPerKwh();
+const LOSS_PCT = Math.round(EMISSION_FACTORS.gridLossPct * 100);
 /** Kg of CO₂ from this many grid units, to one decimal. */
 const kg = (units: number) => Math.round(units * GRID * 10) / 10;
 
@@ -185,7 +186,7 @@ export function OfficialBill() {
               </div>
               <p className="bill-footprint">
                 <Leaf size={16} aria-hidden="true" /> Your footprint from this bill: <b>{kg(result.bill.units)} kg of CO₂</b> in {result.bill.days} days, about <b>{kg(result.bill.monthlyKwh)} kg a month</b>.
-                <span className="muted"> {result.bill.units} units × {GRID} kg of CO₂ for each unit from the grid.</span>
+                <span className="muted"> {result.bill.units} units × {EMISSION_FACTORS.electricityKgPerKwh} kg CO₂/kWh (+{LOSS_PCT}% grid &amp; wiring loss = {GRID} kg/unit).</span>
               </p>
               {result.change ? <p className="bill-change"><BillChangeLine change={result.change} /></p> : <p className="bill-change muted">Saved in the app. TNPDCL bills every two months: add your next bill to see what you saved.</p>}
               {result.bonus ? <p style={{ margin: "6px 0 0" }}><b>+{result.bonus.points} points</b> for cutting your units {result.bonus.reductionPct}%.</p> : null}
@@ -224,9 +225,9 @@ function TnpdclServices({ inApp }: { inApp: boolean }) {
   const canOpen = useSyncExternalStore(noop, () => typeof window.LifeOsAndroid?.openTnpdclPage === "function", () => false);
   return (
     <div className="tnpdcl-services">
-      <strong className="tnpdcl-services-title">TNPDCL services</strong>
+      <strong className="tnpdcl-services-title">Get your bill PDF</strong>
       {inApp && !canOpen ? (
-        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to pay, download bill PDFs and receipts inside the app.</p>
+        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to download bill PDFs and past bills inside the app.</p>
       ) : null}
       <ul>
         {TNPDCL_SERVICES.map((s) => (
@@ -248,7 +249,7 @@ function TnpdclServices({ inApp }: { inApp: boolean }) {
         ))}
       </ul>
       <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-        These are TNPDCL&apos;s official pages. LiFE-OS never sees your payment details.
+        These are TNPDCL&apos;s official pages. LiFE-OS only reads the bill PDF you choose.
       </p>
     </div>
   );

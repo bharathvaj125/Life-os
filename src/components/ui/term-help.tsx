@@ -41,8 +41,8 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
   },
   cea: {
     title: "Grid emission factor",
-    explanation: "India's national average grid emission factor from the Central Electricity Authority, 0.71 kg CO₂ per kWh (FY 2024-25).",
-    practicalTip: "It is a national average, not your local feeder. Every calculation is shown so you can check it.",
+    explanation: "India's national average grid emission factor from the Central Electricity Authority, 0.71 kg CO₂ per kWh (FY 2024-25), plus a 10% grid & wiring loss allowance (0.781 kg/kWh effective).",
+    practicalTip: "It is a national average with a 10% loss allowance, not your local feeder. Every calculation is shown so you can check it.",
   },
   tod: {
     title: "Time-of-Day (ToD) Balancing",

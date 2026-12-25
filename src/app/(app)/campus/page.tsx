@@ -42,14 +42,16 @@ function CollegeBoard({ rows }: { rows: CampusView["boards"]["colleges"] }) {
 function GroupBoard({ rows, label }: { rows: CampusView["boards"]["departments"]; label: string }) {
   if (rows.length === 0) return <p className="muted">Nobody yet.</p>;
   return (
-    <table className="campus-table">
-      <thead><tr><th>#</th><th>{label}</th><th className="num">Students</th><th className="num">Points per student</th><th className="num">Checked kg</th></tr></thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={r.name}><td>{i + 1}</td><td>{r.name}</td><td className="num">{r.members}</td><td className="num">{num(r.pointsPerStudent)}</td><td className="num">{r.verifiedKg}</td></tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="table-wrap">
+      <table className="campus-table">
+        <thead><tr><th>#</th><th>{label}</th><th className="num">Students</th><th className="num">Points per student</th><th className="num">Checked kg</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.name}><td>{i + 1}</td><td>{r.name}</td><td className="num">{r.members}</td><td className="num">{num(r.pointsPerStudent)}</td><td className="num">{r.verifiedKg}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -188,14 +190,16 @@ export default async function CampusPage({ searchParams }: { searchParams: Promi
 
           <div className="campus-grid">
             <Card title="Students" icon={<GraduationCap size={20} className="card-icon" style={{ margin: 0 }} />}>
-              <table className="campus-table">
-                <thead><tr><th>#</th><th>Student</th><th className="num">Points</th><th className="num">Checked kg</th></tr></thead>
-                <tbody>
-                  {view.boards.students.slice(0, 15).map((r) => (
-                    <tr key={`${r.rank}-${r.name}`} className={r.isYou ? "you" : undefined}><td>{r.rank}</td><td>{r.name} <span className="muted">· {r.department}</span></td><td className="num">{num(r.points)}</td><td className="num">{r.verifiedKg}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table className="campus-table">
+                  <thead><tr><th>#</th><th>Student</th><th className="num">Points</th><th className="num">Checked kg</th></tr></thead>
+                  <tbody>
+                    {view.boards.students.slice(0, 15).map((r) => (
+                      <tr key={`${r.rank}-${r.name}`} className={r.isYou ? "you" : undefined}><td>{r.rank}</td><td>{r.name} <span className="muted">· {r.department}</span></td><td className="num">{num(r.points)}</td><td className="num">{r.verifiedKg}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <p className="muted" style={{ fontSize: "12.5px" }}>Only students who opted in to leaderboards are named.</p>
             </Card>
             <Card title="Vouch for classmates" icon={<Users size={20} className="card-icon" style={{ margin: 0 }} />}>

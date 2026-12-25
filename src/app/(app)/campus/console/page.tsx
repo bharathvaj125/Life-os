@@ -61,14 +61,16 @@ export default async function ConsolePage() {
         </Card>
         <Card title="Events" icon={<CalendarPlus size={20} className="card-icon" style={{ margin: 0 }} />}>
           {view.events.length === 0 ? <p className="muted" style={{ margin: 0 }}>No events yet.</p> : (
-            <table className="campus-table">
-              <thead><tr><th>Event</th><th className="num">Each</th><th className="num">Checked in</th><th></th></tr></thead>
-              <tbody>
-                {view.events.map((e) => (
-                  <tr key={e.id}><td>{e.title}<br /><span className="muted" style={{ fontSize: "12px" }}>{e.startsAt.slice(0, 10)}</span></td><td className="num">{e.quantity} {e.unit}</td><td className="num">{e.attendees}</td><td>{e.open ? <Link href={`/campus/event/${e.id}`}>Show QR</Link> : <span className="muted">closed</span>}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="campus-table">
+                <thead><tr><th>Event</th><th className="num">Each</th><th className="num">Checked in</th><th></th></tr></thead>
+                <tbody>
+                  {view.events.map((e) => (
+                    <tr key={e.id}><td>{e.title}<br /><span className="muted" style={{ fontSize: "12px" }}>{e.startsAt.slice(0, 10)}</span></td><td className="num">{e.quantity} {e.unit}</td><td className="num">{e.attendees}</td><td>{e.open ? <Link href={`/campus/event/${e.id}`}>Show QR</Link> : <span className="muted">closed</span>}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       </div>

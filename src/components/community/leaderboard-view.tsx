@@ -168,7 +168,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
       : `${regionLabel(scope)} District (${scope}xxx)`;
 
   return (
-    <div style={{ background: "var(--card-bg)", border: "1.5px solid var(--sand-200)", borderRadius: "18px", padding: "24px", boxShadow: "0 4px 20px -2px rgba(11, 37, 25, 0.05)" }}>
+    <div className="lb-card">
       <div className="lb-toggle" role="tablist" aria-label="What to rank">
         <button type="button" role="tab" aria-selected={view === "people"} className={view === "people" ? "on" : ""} onClick={() => setView("people")}><Users size={14} aria-hidden="true" /> Rating</button>
         <button type="button" role="tab" aria-selected={view === "round"} className={view === "round" ? "on" : ""} onClick={() => setView("round")}><Swords size={14} aria-hidden="true" /> This week</button>
@@ -191,7 +191,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
       {/* Filters row */}
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "14px", marginBottom: "20px" }}>
         {/* District & Region Selector */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", maxWidth: "100%", minWidth: 0 }}>
           <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--forest-800)", display: "flex", alignItems: "center", gap: "4px" }}>
             <MapPin size={14} /> Region:
           </span>
@@ -203,6 +203,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
             style={{
               padding: "6px 12px",
               minHeight: "38px",
+              maxWidth: "100%",
               borderRadius: "8px",
               fontSize: "13.5px",
               fontWeight: 600,
@@ -285,7 +286,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
         </div>
 
         {/* Quick Search */}
-        <div style={{ position: "relative", width: "200px" }}>
+        <div style={{ position: "relative", flex: "1 1 200px", maxWidth: "260px" }}>
           <input
             type="text"
             placeholder="Search citizen or area..."

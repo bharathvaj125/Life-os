@@ -66,7 +66,7 @@ export function NudgeList({ nudges }: { nudges: Nudge[] }) {
               </div>
 
               {/* Status pill */}
-              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                 {isLivePeak ? (
                   <span
                     className="chip"

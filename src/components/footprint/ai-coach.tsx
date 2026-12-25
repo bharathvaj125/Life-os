@@ -28,7 +28,7 @@ export function AiCoach() {
       {!answer ? (
         <>
           <p className="muted" style={{ marginTop: 0 }}>
-            Claude reads your bills, your appliances and the cuts ranked above, and writes a short plan for your home. It only uses the app&apos;s own figures, never made-up ones.
+            The AI coach reads your bills, your appliances and the cuts ranked above, and writes a short plan for your home. It only uses the app&apos;s own figures, never made-up ones.
           </p>
           <Button type="button" className="button-surya" disabled={pending} onClick={() => void ask()}>
             <Sparkles size={16} aria-hidden="true" /> {pending ? "Thinking about your home…" : "Get my personal plan"}

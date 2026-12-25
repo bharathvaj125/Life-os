@@ -3,7 +3,7 @@ import type { AiPhotoCheck } from "@/types";
 
 const LABEL = { matches: "Looks right", unclear: "Not sure", does_not_match: "Looks wrong" } as const;
 
-/** Claude's notes on a photo, beside it in the review queue. A person still decides. */
+/** The AI's notes on a photo, beside it in the review queue. A person still decides. */
 export function AiCheckNote({ check }: { check?: AiPhotoCheck }) {
   if (!check) return <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>No AI check for this photo (AI was off or did not answer).</p>;
   return (

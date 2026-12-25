@@ -87,7 +87,7 @@ Area totals with small groups hidden, a map, shared goals, installer listing rev
 
 ## Photo checks
 
-With `ANTHROPIC_API_KEY` set, Claude (`claude-opus-5-5`, with server-side fallback) looks at each proof photo first. The rules live in [`photo-policy.ts`](src/lib/calculations/photo-policy.ts):
+With an AI key set, the AI looks at each proof photo first: Google Gemini (`gemini-helium`, free tier) with `GEMINI_API_KEY`, or Claude (`claude-opus-5-5`, with server-side fallback) with `ANTHROPIC_API_KEY`. Claude is used if both are set. The rules live in [`photo-policy.ts`](src/lib/calculations/photo-policy.ts):
 
 | Photo | What happens |
 | --- | --- |
@@ -202,7 +202,7 @@ Open <http://localhost:3000>. With no Supabase settings, data lives in `.data/li
 | `ADMIN_ACCESS_CODE` | The code for the administrator screens. Required. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Store data in Supabase instead of the local file. The service-role key stays on the server. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Turn on **Continue with Google** and college email checks. |
-| `ANTHROPIC_API_KEY` | Turns on AI photo checks, automatic approval and the AI coach. |
+| `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Turns on AI photo checks, automatic approval, odometer and gas SMS reading, and the AI coach. Gemini has a free tier; `GEMINI_MODEL` changes its model (default `gemini-helium`). |
 | `PUBLIC_SITE_URL` | The site's public address, used for Google's return address (Render sets its own). |
 | `LIFEOS_PRIZE_STOCK` | Real prizes per month once a sponsor signs, for example `{"bldc-fan": {"perMonth": 5, "sponsor": "Name"}}`. With nothing set, no real prize can be won. |
 

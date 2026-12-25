@@ -46,7 +46,7 @@ export default function PrivacyPage() {
             <li><strong>Supabase</strong> stores the database, in its Singapore region.</li>
             <li><strong>Render</strong> runs the website.</li>
             <li><strong>Google</strong> handles Google sign-in, if you choose it.</li>
-            <li><strong>Anthropic (Claude AI)</strong>, when switched on, receives proof photos to check them, and your footprint numbers (no name or contact details) to suggest energy tips. Anthropic does not use this data to train its models.</li>
+            <li><strong>The AI checker</strong>, when switched on, receives proof photos, odometer photos and gas SMS to check them, and your footprint numbers (no name or contact details) to suggest energy tips. It is <strong>Google Gemini</strong> or <strong>Anthropic (Claude)</strong>. On Gemini&apos;s free tier, Google may use what it receives to improve its products, so avoid faces and papers with personal details in proof photos. Anthropic does not use this data to train its models.</li>
           </ul>
           <p className="muted" style={{ marginBottom: 0 }}>Nobody else receives your data, and we never sell it.</p>
         </section>

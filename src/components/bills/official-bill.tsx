@@ -25,6 +25,10 @@ interface AndroidBridge {
   openApPage?(key: string): void;
   /** App 0.4.0 and newer: JSON {"discom","pageKey","url","text"} of the DISCOM page the household chose to send, or "". */
   takeMeterPage?(): string;
+  /** App 0.5.0 and newer: asks for the SMS permission, then finds the gas refill SMS in the inbox ('lifeos-gas-sms' event). */
+  findGasSms?(): void;
+  /** App 0.5.0 and newer: JSON {"denied", "messages": [{"text","sender","receivedOn"}]} of the gas SMS found, or "". */
+  takeGasSms?(): string;
 }
 declare global {
   interface Window {

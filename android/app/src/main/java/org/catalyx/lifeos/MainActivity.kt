@@ -116,8 +116,25 @@ class MainActivity : Activity() {
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** Reads the gas refill SMS off the main thread, then tells the page they are ready (see GasSms). */
+    private fun readGasSms() {
+        Thread {
+            val json = try { GasSms.find(this) } catch (_: Exception) { null }
+            if (json != null) GasSms.put(json) else GasSms.denied()
+            runOnUiThread { web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-gas-sms'))", null) }
+        }.start()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_SMS) {
+            if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) readGasSms()
+            else {
+                GasSms.denied()
+                web.evaluateJavascript("window.dispatchEvent(new Event('lifeos-gas-sms'))", null)
+            }
+            return
+        }
         if (requestCode == REQ_CAMERA) {
             val request = pendingCamera ?: return
             pendingCamera = null
@@ -227,6 +244,23 @@ class MainActivity : Activity() {
         fun takeSharedText(): String = SharedText.take()
 
         /**
+         * "Find my gas SMS": asks for the SMS permission the first time, then picks only the gas refill SMS from the
+         * inbox (see GasSms). The page is told with a 'lifeos-gas-sms' event and calls takeGasSms().
+         */
+        @JavascriptInterface
+        fun findGasSms() {
+            runOnUiThread {
+                if (!Config.isAppUrl(Uri.parse(web.url ?: ""))) return@runOnUiThread
+                if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) readGasSms()
+                else requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQ_SMS)
+            }
+        }
+
+        /** The gas SMS found, as JSON {denied, messages: [{text, sender, receivedOn}]}, or "". */
+        @JavascriptInterface
+        fun takeGasSms(): String = GasSms.take()
+
+        /**
          * Google does not allow its sign-in inside an app's WebView, so it runs in the phone's browser. When it
          * finishes, the browser opens lifeos://google-signin and the app signs in with that ticket.
          */
@@ -279,6 +313,7 @@ class MainActivity : Activity() {
         private const val REQ_LOCATION = 3
         private const val REQ_CAMERA = 4
         private const val REQ_METER = 5
+        private const val REQ_SMS = 6
         private val RETRY_ERRORS = setOf(
             WebViewClient.ERROR_HOST_LOOKUP, WebViewClient.ERROR_CONNECT, WebViewClient.ERROR_TIMEOUT,
             WebViewClient.ERROR_IO, WebViewClient.ERROR_UNKNOWN,

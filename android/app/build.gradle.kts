@@ -23,8 +23,8 @@ android {
         applicationId = "org.catalyx.lifeos"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.1"
+        versionCode = 7
+        versionName = "0.5.0"
         buildConfigField("String", "APP_URL", "\"$lifeosUrl\"")
     }
 

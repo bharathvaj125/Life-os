@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Check, Flame, Gift, ListChecks, Target, TrendingDown, TrendingUp, Trophy, Users, Leaf } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  Flame,
+  Gift,
+  GraduationCap,
+  Leaf,
+  ListChecks,
+  Sparkles,
+  Sun,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+} from "lucide-react";
 import { GoalMini } from "@/components/goals/goal-card";
 import { getGoalsView } from "@/services/goals";
 import { deckRating, getRating } from "@/services/rating";
@@ -12,7 +27,6 @@ import { NudgeList } from "@/components/actions/nudge-list";
 import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { LiveWeather } from "@/components/weather/live-weather";
 import { Card } from "@/components/ui/card";
-import { Stat } from "@/components/ui/field";
 import { ShareCard } from "@/components/dashboard/share-card";
 import { LiveHome, type HomeSpot, type SpotKind } from "@/components/home/live-home";
 import { bestCuts } from "@/lib/calculations/best-cuts";
@@ -20,9 +34,8 @@ import { WhatIfCard } from "@/components/dashboard/what-if-card";
 import { CountUp } from "@/components/ui/count-up";
 import { Ring } from "@/components/ui/ring";
 import { SunArc } from "@/components/ui/sun-arc";
-import { TermHelp } from "@/components/ui/term-help";
 import { TangibleImpact } from "@/components/ui/tangible-impact";
-import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
+import { EMISSION_FACTORS, effectiveElectricityKgPerKwh } from "@/lib/calculations/emission-factors";
 import { requireUser } from "@/lib/auth/session";
 import { describeEquipment } from "@/features/equipment/catalog";
 import { istClock } from "@/lib/calculations/day";
@@ -31,7 +44,7 @@ import { num } from "@/lib/format";
 import { getActionsView } from "@/services/actions";
 import { getFootprintView } from "@/services/footprint";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Home" };
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -54,32 +67,85 @@ export default async function DashboardPage() {
   const dailyDone = dailyTasks.filter((t) => t.doneInWindow).length;
   const joinedGoal = progress.completions.some((c) => c.taskId === "join-challenge");
   const owned = user.equipment ? describeEquipment(user.equipment) : [];
-  // The home picture: each tappable part is one of this home's best cuts, biggest first.
-  const SPOT_OF: Record<string, SpotKind> = { "rooftop-solar": "roof", "ac-24": "ac", "bldc-fans": "fan", "solar-water-heater": "geyser", led: "light", standby: "tv", "e-scooter": "scooter", "bus-metro": "car", "induction-solar": "stove" };
+  const nextTask = tasks.find((t) => !t.doneInWindow && !t.blockedReason && t.proofStatus !== "pending");
+
+  const SPOT_OF: Record<string, SpotKind> = {
+    "rooftop-solar": "roof",
+    "ac-24": "ac",
+    "bldc-fans": "fan",
+    "solar-water-heater": "geyser",
+    led: "light",
+    standby: "tv",
+    "e-scooter": "scooter",
+    "bus-metro": "car",
+    "induction-solar": "stove",
+  };
   const homeSpots: HomeSpot[] = latest
-    ? bestCuts({ equipment: user.equipment, roofAccess: user.roofAccess, householdSize: user.householdSize, monthlyKwh: latest.electricityKwh, lpgCylinders: latest.lpgCylinders, carKm: latest.carKm, bikeKm: latest.bikeKm })
+    ? bestCuts({
+        equipment: user.equipment,
+        roofAccess: user.roofAccess,
+        householdSize: user.householdSize,
+        monthlyKwh: latest.electricityKwh,
+        lpgCylinders: latest.lpgCylinders,
+        carKm: latest.carKm,
+        bikeKm: latest.bikeKm,
+      })
         .filter((c) => SPOT_OF[c.id])
-        .map((c) => ({ kind: SPOT_OF[c.id], title: c.title, kgMonth: c.kgPerYear / 12, inrMonth: c.inrPerYear / 12, href: c.id === "rooftop-solar" ? "/resources" : c.taskId ? `/actions#task-${c.taskId}` : "/footprint#best-cuts" }))
+        .map((c) => ({
+          kind: SPOT_OF[c.id],
+          title: c.title,
+          kgMonth: c.kgPerYear / 12,
+          inrMonth: c.inrPerYear / 12,
+          href: c.id === "rooftop-solar" ? "/resources" : c.taskId ? `/actions#task-${c.taskId}` : "/footprint#best-cuts",
+        }))
     : [];
 
   return (
     <>
-      <div className="greeting">
-        <p className="eyebrow">Overview</p>
+      <div className="greeting" style={{ marginBottom: "16px" }}>
+        <p className="eyebrow">Home</p>
         <h1>
           {greeting}, <em>{firstName}</em>
         </h1>
-        <p className="intro" style={{ marginBottom: "14px" }}>
-          {latest ? `Your home in ${formatPeriod(latest.period)}. Tap what glows.` : "Add your first bill to see your home's biggest cuts."}
-        </p>
       </div>
 
-      <LiveHome equipment={user.equipment ?? null} hour={Math.round(clock * 10) / 10} spots={homeSpots} />
-      {owned.length ? (
-        <p className="lh-edit muted" style={{ margin: "-12px 0 18px" }}>
-          {owned.join(" · ")} · <Link className="text-link" href="/profile">Edit my home</Link>
-        </p>
-      ) : null}
+      {/* Compact 3-KPI strip (like consumer finance & health apps: at-a-glance status first) */}
+      <section className="dash-kpi-strip" aria-label="Home summary">
+        <Link href="/footprint" className="dash-kpi">
+          <span className="dash-kpi-label">{latest ? `Footprint · ${formatPeriod(latest.period)}` : "Footprint"}</span>
+          <strong className="dash-kpi-value">{latest ? `${num(latest.totalKg)} kg` : "Add bill"}</strong>
+          <small>
+            {changePct !== undefined ? (
+              <span className={changePct <= 0 ? "delta-up" : "delta-down"}>
+                {changePct <= 0 ? <TrendingDown size={13} aria-hidden="true" /> : <TrendingUp size={13} aria-hidden="true" />}{" "}
+                {changePct > 0 ? "+" : ""}{changePct}% vs last mo
+              </span>
+            ) : perPerson ? (
+              `${perPerson} kg / person`
+            ) : (
+              "Step 1: get your bill"
+            )}
+          </small>
+        </Link>
+
+        <Link href="/community" className="dash-kpi">
+          <span className="dash-kpi-label">Green Rating</span>
+          <strong className="dash-kpi-value">
+            <Trophy size={16} aria-hidden="true" style={{ color: "var(--surya-600)" }} />
+            {rating.rounds ? <CountUp value={rating.rating} /> : "Unrated"}
+          </strong>
+          <small>{rating.place ? `#${rating.place} · top ${rating.topPct}%` : `${num(progress.points)} pts earned`}</small>
+        </Link>
+
+        <Link href="/actions" className="dash-kpi">
+          <span className="dash-kpi-label">Daily Streak</span>
+          <strong className="dash-kpi-value">
+            <Flame size={16} aria-hidden="true" style={{ color: "var(--surya-600)" }} />
+            {progress.streak.current} {progress.streak.current === 1 ? "day" : "days"}
+          </strong>
+          <small>{progress.pointsToday}/{progress.dailyGoal} pts today</small>
+        </Link>
+      </section>
 
       {rewards.unscratched > 0 ? (
         <Link href="/rewards" className="reward-banner">
@@ -92,18 +158,15 @@ export default async function DashboardPage() {
         </Link>
       ) : null}
 
-      <section className="sunarc-card" aria-label="Your day">
-        <SunArc hour={clock} maxC={weather ? weather.today.maxC : null} />
-      </section>
-
-      <section className="path-card" aria-label="Your path today">
+      {/* Guided Next-Step Checklist: tells any user what to do right now */}
+      <section className="path-card" aria-label="What to do next">
         <div className="path-head">
           <div>
-            <p className="eyebrow">Your path today</p>
-            <h2>{latest && dailyDone > 0 ? "You are on your way" : "Three small steps"}</h2>
+            <p className="eyebrow">Your next steps</p>
+            <h2>{!latest ? "Start in 2 quick steps" : dailyDone > 0 ? "Keep your momentum going" : "Today's 3-step routine"}</h2>
           </div>
-          <Link className="button button-surya" href="/actions">
-            Open today&apos;s actions <ArrowUpRight size={17} aria-hidden="true" />
+          <Link className="button button-surya" href={!latest ? "/setup?step=bill" : nextTask ? `/actions#task-${nextTask.id}` : "/actions"}>
+            {!latest ? "Add electricity bill" : nextTask ? `Do: ${nextTask.title}` : "Open today's actions"} <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </div>
         <div className="path-steps">
@@ -111,11 +174,11 @@ export default async function DashboardPage() {
             <div className="path-step-top">
               <span className={`path-dot ${latest ? "" : "todo"}`}>{latest ? <Check size={18} aria-hidden="true" /> : <Leaf size={18} aria-hidden="true" />}</span>
               <div>
-                <strong>{latest ? "Baseline logged" : "Add your first bill"}</strong>
-                <span className="sub">{latest ? `${formatPeriod(latest.period)} · ${num(latest.totalKg)} kg CO₂e` : "One month of units is enough"}</span>
+                <strong>{latest ? "1. Monthly bill logged" : "1. Add your bill (0 typing)"}</strong>
+                <span className="sub">{latest ? `${formatPeriod(latest.period)} · ${num(latest.electricityKwh)} units` : "DISCOM PDF or page → instant baseline"}</span>
               </div>
             </div>
-            <Link className="button button-outline" href="/footprint">{latest ? "Add next month" : "Add a bill"}</Link>
+            <Link className="button button-outline" href="/footprint">{latest ? "Update bill / gas" : "Add bill now"}</Link>
           </div>
           <div className="path-step">
             <div className="path-step-top">
@@ -123,200 +186,198 @@ export default async function DashboardPage() {
                 {dailyTasks.length && dailyDone === dailyTasks.length ? <Check size={18} aria-hidden="true" /> : <ListChecks size={18} aria-hidden="true" />}
               </span>
               <div>
-                <strong>Daily actions</strong>
-                <span className="sub">{dailyDone} of {dailyTasks.length} done · {progress.pointsToday} points today</span>
+                <strong>2. Snap a daily action</strong>
+                <span className="sub">{dailyDone} of {dailyTasks.length} done · camera-verified</span>
               </div>
             </div>
-            <Link className="button button-outline" href="/actions">Choose an action</Link>
+            <Link className="button button-outline" href="/actions">Open camera tasks</Link>
           </div>
           <div className="path-step">
             <div className="path-step-top">
-              <span className={`path-dot ${joinedGoal ? "" : "todo"}`}>{joinedGoal ? <Check size={18} aria-hidden="true" /> : <Users size={18} aria-hidden="true" />}</span>
+              <span className={`path-dot ${joinedGoal ? "" : "todo"}`}>{joinedGoal ? <Check size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}</span>
               <div>
-                <strong>Community goal</strong>
-                <span className="sub">{joinedGoal ? "You are part of a local goal" : "Join a goal with your neighbours"}</span>
+                <strong>3. Cut peak or plan solar</strong>
+                <span className="sub">{joinedGoal ? "Community goal active" : "Shift heavy loads or size rooftop solar"}</span>
               </div>
             </div>
-            <Link className="button button-outline" href="/community">{joinedGoal ? "See progress" : "Find a goal"}</Link>
+            <Link className="button button-outline" href="/resources">See solar plan</Link>
           </div>
         </div>
       </section>
 
-      {goals.ready ? (
-        <section className="goal-summary" aria-label="My goals">
-          <div className="goal-summary-head">
-            <div>
-              <p className="eyebrow">My goals</p>
-              <h2>{goals.active.length ? `${goals.active.filter((g) => g.state === "on_track").length} of ${goals.active.length} on track` : "Set a goal and we will help you reach it"}</h2>
-            </div>
-            <Link className="button button-outline" href="/goals">
-              <Target size={16} aria-hidden="true" /> {goals.active.length ? "See my plan" : "Set a goal"}
-            </Link>
-          </div>
-          {goals.active.length ? (
-            <ul className="goal-mini-list">
-              {goals.active.slice(0, 3).map((g) => <GoalMini key={g.goal.id} v={g} />)}
-            </ul>
-          ) : (
-            <p className="muted" style={{ margin: 0 }}>Fewer units, a lower bill, a daily habit, a higher Green Rating or rooftop solar: pick one and get steps worked out for your home.</p>
-          )}
-        </section>
+      {/* Interactive Home Visual */}
+      <LiveHome equipment={user.equipment ?? null} hour={Math.round(clock * 10) / 10} spots={homeSpots} />
+      {owned.length ? (
+        <p className="lh-edit muted" style={{ margin: "-12px 0 20px" }}>
+          {owned.join(" · ")} · <Link className="text-link" href="/profile">Edit my home</Link>
+        </p>
       ) : null}
 
-      <h2 className="section-title" style={{ margin: "8px 0 4px" }}>Home at a glance</h2>
-
-      <section className="stats" aria-label="Key household metrics">
-        <Stat
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              {latest ? `Footprint · ${formatPeriod(latest.period)}` : "Footprint"}
-              <TermHelp termKey="co2" />
-            </span>
-          }
-          value={latest ? `${num(latest.totalKg)} kg` : "—"}
-          note={perPerson ? `${perPerson} kg per family member` : "Pending first entry"}
-        />
-        <Stat
-          label="Change vs last month"
-          value={
-            changePct === undefined ? (
-              "—"
-            ) : (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                {changePct <= 0 ? <TrendingDown size={22} style={{ color: "var(--forest-600)" }} /> : <TrendingUp size={22} style={{ color: "var(--surya-600)" }} />}
-                {changePct > 0 ? "+" : ""}{changePct}%
-              </span>
-            )
-          }
-          tone={changePct === undefined ? undefined : changePct <= 0 ? "good" : "warn"}
-          note={
-            changePct === undefined
-              ? "Add a second month to measure trend"
-              : changePct <= 0
-              ? "Heading in the right direction!"
-              : "Increased from previous month"
-          }
-        />
-        <Stat
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              Green Rating
-              <TermHelp termKey="rating" />
-            </span>
-          }
-          value={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <Trophy size={22} style={{ color: "var(--surya-600)" }} />
-              {rating.rounds ? <CountUp value={rating.rating} /> : "Unrated"}
-              {rating.lastDelta !== null ? <small className={rating.lastDelta >= 0 ? "delta-up" : "delta-down"} style={{ fontSize: "14px" }}>{rating.lastDelta >= 0 ? "+" : ""}{rating.lastDelta}</small> : null}
-            </span>
-          }
-          note={rating.place ? `${rating.band.name} · #${rating.place} of ${rating.ratedCount} · top ${rating.topPct}%` : "Rated after your first weekly round"}
-        />
-        <Stat
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              Action Streak
-              <TermHelp termKey="streak" />
-            </span>
-          }
-          value={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <Flame size={22} style={{ color: "var(--surya-600)" }} />
-              {progress.streak.current} {progress.streak.current === 1 ? "day" : "days"}
-            </span>
-          }
-          note={`Personal best: ${progress.streak.longest} consecutive days`}
-        />
-        <Stat
-          label={
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              Avoided Emissions
-              <TermHelp termKey="kwh" />
-            </span>
-          }
-          value={<><CountUp value={progress.kgAvoided} decimals={1} /> kg</>}
-          note="From your verified completed actions"
-          tone="good"
-        />
+      {/* Quick Feature Launcher (surfaces features tucked into More in 1 tap) */}
+      <section className="dash-shortcuts" aria-label="Quick tools">
+        <Link href="/schedule" className="dash-shortcut">
+          <Clock size={18} aria-hidden="true" />
+          <span>
+            <strong>Cleanest Hour</strong>
+            <small>Shift geyser &amp; washer off 6–10 PM peak</small>
+          </span>
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+        <Link href="/goals" className="dash-shortcut">
+          <Target size={18} aria-hidden="true" />
+          <span>
+            <strong>My Goals</strong>
+            <small>{goals.active.length ? `${goals.active.length} active goal${goals.active.length === 1 ? "" : "s"}` : "Set a bill or kWh target"}</small>
+          </span>
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+        <Link href="/rewards" className="dash-shortcut">
+          <Gift size={18} aria-hidden="true" />
+          <span>
+            <strong>Rewards &amp; Cards</strong>
+            <small>{num(progress.points)} green pts</small>
+          </span>
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+        <Link href="/campus" className="dash-shortcut">
+          <GraduationCap size={18} aria-hidden="true" />
+          <span>
+            <strong>Campus Mode</strong>
+            <small>College events &amp; family link</small>
+          </span>
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
       </section>
 
-      <div style={{ marginBottom: "24px" }}>
-        <GameDeck
-          compact
-          rating={deckRating(rating)}
-          points={progress.points}
-          level={progress.level}
-          streak={progress.streak}
-          week={weekStrip(progress.completions.filter((c) => c.taskId !== BILL_SAVINGS_TASK_ID).map((c) => c.completedOn), istDate(now))}
-          pointsToday={progress.pointsToday}
-          dailyGoal={progress.dailyGoal}
-          quests={tasks.filter((t) => !t.doneInWindow && !t.blockedReason && t.proofStatus !== "pending").map((t) => ({ id: t.id, title: t.title, points: t.points, cadence: t.cadence })).sort((x, y) => y.points - x.points)}
-          questPrefix="/actions"
-        />
-      </div>
-
-      {progress.kgAvoided > 0 ? (
-        <div style={{ marginBottom: "24px" }}>
-          <TangibleImpact kgAvoided={progress.kgAvoided} />
-        </div>
-      ) : null}
-
-      {progress.points > 0 ? <ShareCard firstName={firstName} points={progress.points} kgAvoided={progress.kgAvoided} streak={progress.streak.current} level={progress.level.name} /> : null}
-
-      <div style={{ marginBottom: "24px" }}>
-        <LiveWeather pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} equipment={user.equipment} roofAccess={user.roofAccess} />
-      </div>
-
-      <WhatIfCard acCount={user.equipment?.acCount ?? 0} hasGeyser={user.equipment?.geyser ?? false} baseline={latest ? { kwh: latest.electricityKwh, billInr: latest.billAmountInr } : undefined} />
-
-      <div className="split">
-        <Card title="Monthly Footprint Trend" className="card-accent-green">
-          <div style={{ marginBottom: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-            <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>
-              Measured in kg CO₂e (Electricity, Travel & LPG)
-            </span>
-            <Link className="text-link" href="/footprint" style={{ fontSize: "13px" }}>
-              Detailed breakdown →
-            </Link>
-          </div>
-          <ImpactChart data={snapshots.map((s) => ({ label: formatPeriod(s.period), kgCO2e: s.totalKg }))} />
-          <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>
-            Grid factor: <strong>{EMISSION_FACTORS.electricityKgPerKwh} kg CO₂/kWh</strong> ({EMISSION_FACTORS.version}), the CEA national grid average.
-          </p>
-        </Card>
-
-        <Card title="Today's Action Quota" className="card-accent-surya">
-          <div className="quota-row">
-            <Ring pct={Math.min(100, (progress.pointsToday / progress.dailyGoal) * 100)} label="Progress to today's goal">
-              <b>{progress.pointsToday}</b>
-              <span>goal {progress.dailyGoal}</span>
-            </Ring>
-            <div>
-              <p style={{ fontSize: "15px", fontWeight: 650, color: "var(--forest-900)" }}>{progress.pointsToday} points claimed today</p>
-              <p className="muted" style={{ fontSize: "13px", marginTop: "4px" }}>{progress.dailyGoal - progress.pointsToday > 0 ? `${progress.dailyGoal - progress.pointsToday} to reach today's goal` : `Goal reached${progress.pointsToday > progress.dailyGoal ? `, +${progress.pointsToday - progress.dailyGoal} bonus` : ""}. No limit, keep going.`}</p>
-            </div>
-          </div>
-          <p className="muted" style={{ fontSize: "13.5px", marginTop: "16px" }}>Every action is a photo the AI checks, and bills come straight from TNPDCL.</p>
-          <div style={{ marginTop: "20px" }}>
-            <Link className="button button-surya" href="/actions" style={{ width: "100%" }}>
-              Complete Today&apos;s Actions <ArrowUpRight size={17} />
-            </Link>
-          </div>
-        </Card>
-      </div>
-
-      <Card title="Tips for your home right now">
-        <NudgeList nudges={nudges.slice(0, 3)} />
-        <div style={{ marginTop: "16px", borderTop: "1px solid var(--sand-200)", paddingTop: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+      {/* Top Suggestions */}
+      <Card title="Tips for your home right now" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+        <NudgeList nudges={nudges.slice(0, 2)} />
+        <div style={{ marginTop: "14px", borderTop: "1px solid var(--sand-200)", paddingTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <span style={{ fontSize: "13px", color: "var(--muted-light)" }}>
-            Top {Math.min(3, nudges.length)} of {nudges.length}
+            Showing top {Math.min(2, nudges.length)} of {nudges.length}
           </span>
           <Link className="text-link" href="/actions">
-            View all suggestions & tasks →
+            See all tips &amp; daily tasks →
           </Link>
         </div>
       </Card>
+
+      {/* Progressive Disclosure Drawers: deep tools remain 1 tap away without making Home a wall of cards */}
+      <details className="dash-drawer" open={goals.active.length > 0}>
+        <summary>
+          <span>Charts, Quota &amp; Active Goals</span>
+          <small>{snapshots.length} month{snapshots.length === 1 ? "" : "s"} logged · {progress.pointsToday}/{progress.dailyGoal} pts today</small>
+        </summary>
+        <div className="dash-drawer-body">
+          {goals.ready && goals.active.length ? (
+            <section className="goal-summary" aria-label="My goals" style={{ marginBottom: 0 }}>
+              <div className="goal-summary-head">
+                <div>
+                  <p className="eyebrow">My goals</p>
+                  <h2>{goals.active.filter((g) => g.state === "on_track").length} of {goals.active.length} on track</h2>
+                </div>
+                <Link className="button button-outline" href="/goals">
+                  <Target size={16} aria-hidden="true" /> See my plan
+                </Link>
+              </div>
+              <ul className="goal-mini-list">
+                {goals.active.slice(0, 3).map((g) => <GoalMini key={g.goal.id} v={g} />)}
+              </ul>
+            </section>
+          ) : null}
+
+          <div className="split" style={{ marginBottom: 0 }}>
+            <Card title="Monthly Footprint Trend" className="card-accent-green">
+              <div style={{ marginBottom: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>kg CO₂e (Electricity, Travel &amp; LPG)</span>
+                <Link className="text-link" href="/footprint" style={{ fontSize: "13px" }}>
+                  Full breakdown →
+                </Link>
+              </div>
+              <ImpactChart data={snapshots.map((s) => ({ label: formatPeriod(s.period), kgCO2e: s.totalKg }))} />
+              <p className="muted" style={{ marginTop: "14px", fontSize: "12.5px" }}>
+                Grid factor: <strong>{effectiveElectricityKgPerKwh()} kg CO₂/kWh</strong> (CEA {EMISSION_FACTORS.electricityKgPerKwh} + 10% wire loss).
+              </p>
+            </Card>
+
+            <Card title="Today's Action Quota" className="card-accent-surya">
+              <div className="quota-row">
+                <Ring pct={Math.min(100, (progress.pointsToday / progress.dailyGoal) * 100)} label="Progress to today's goal">
+                  <b>{progress.pointsToday}</b>
+                  <span>goal {progress.dailyGoal}</span>
+                </Ring>
+                <div>
+                  <p style={{ fontSize: "15px", fontWeight: 650, color: "var(--forest-900)" }}>{progress.pointsToday} points today</p>
+                  <p className="muted" style={{ fontSize: "13px", marginTop: "4px" }}>
+                    {progress.dailyGoal - progress.pointsToday > 0
+                      ? `${progress.dailyGoal - progress.pointsToday} more to reach today's goal`
+                      : `Goal reached! Keep going.`}
+                  </p>
+                </div>
+              </div>
+              <div style={{ marginTop: "16px" }}>
+                <Link className="button button-surya" href="/actions" style={{ width: "100%" }}>
+                  Complete Today&apos;s Actions <ArrowUpRight size={17} />
+                </Link>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </details>
+
+      <details className="dash-drawer">
+        <summary>
+          <span>What-If Simulator, Daylight &amp; Weather</span>
+          <small>Test habit savings &amp; today&apos;s solar hours</small>
+        </summary>
+        <div className="dash-drawer-body">
+          <WhatIfCard
+            acCount={user.equipment?.acCount ?? 0}
+            hasGeyser={user.equipment?.geyser ?? false}
+            baseline={latest ? { kwh: latest.electricityKwh, billInr: latest.billAmountInr } : undefined}
+          />
+          <section className="sunarc-card" aria-label="Your day" style={{ marginBottom: 0 }}>
+            <SunArc hour={clock} maxC={weather ? weather.today.maxC : null} />
+          </section>
+          <LiveWeather
+            pincode={user.pincode}
+            householdSize={user.householdSize}
+            snapshots={snapshots.slice(-2)}
+            serverWeather={weather}
+            serverNudgeIds={nudges.map((n) => n.id)}
+            equipment={user.equipment}
+            roofAccess={user.roofAccess}
+          />
+        </div>
+      </details>
+
+      <details className="dash-drawer">
+        <summary>
+          <span>Rank, Streak &amp; Impact Card</span>
+          <small>{num(progress.kgAvoided)} kg CO₂ avoided · Level: {progress.level.name}</small>
+        </summary>
+        <div className="dash-drawer-body">
+          <GameDeck
+            compact
+            rating={deckRating(rating)}
+            points={progress.points}
+            level={progress.level}
+            streak={progress.streak}
+            week={weekStrip(progress.completions.filter((c) => c.taskId !== BILL_SAVINGS_TASK_ID).map((c) => c.completedOn), istDate(now))}
+            pointsToday={progress.pointsToday}
+            dailyGoal={progress.dailyGoal}
+            quests={tasks
+              .filter((t) => !t.doneInWindow && !t.blockedReason && t.proofStatus !== "pending")
+              .map((t) => ({ id: t.id, title: t.title, points: t.points, cadence: t.cadence }))
+              .sort((x, y) => y.points - x.points)}
+            questPrefix="/actions"
+          />
+          {progress.kgAvoided > 0 ? <TangibleImpact kgAvoided={progress.kgAvoided} /> : null}
+          {progress.points > 0 ? (
+            <ShareCard firstName={firstName} points={progress.points} kgAvoided={progress.kgAvoided} streak={progress.streak.current} level={progress.level.name} />
+          ) : null}
+        </div>
+      </details>
     </>
   );
 }

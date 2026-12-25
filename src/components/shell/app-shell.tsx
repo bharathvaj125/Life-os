@@ -10,7 +10,7 @@ import { UserMenu } from "@/components/shell/user-menu";
 import { SetupReminder } from "@/components/shell/setup-reminder";
 import type { SetupStatus } from "@/services/setup";
 import { homeFor, type Viewer } from "@/lib/auth/viewer";
-import { NAV, ROLE_LABEL } from "@/lib/nav";
+import { CITIZEN_MORE, NAV, ROLE_LABEL } from "@/lib/nav";
 import { storageMode } from "@/lib/store";
 
 /**
@@ -47,9 +47,9 @@ export function AppShell({ viewer, setup, children }: { viewer: Viewer; setup?: 
 
       <footer className="container footer" style={{ paddingTop: 0, borderTop: 0 }}>
         <div>
-          <strong>LiFE-OS</strong> · Mission LiFE · AVISHKAAR Season 4 · Tamil Nadu
+          <strong>LiFE-OS</strong> · Mission LiFE · AVISHKAAR Season 4 · Tamil Nadu &amp; Andhra Pradesh
           <div style={{ marginTop: "4px", fontSize: "12px" }}>
-            Grid factor: CEA national average, FY 2024-25. Solar: planning estimates using PM Surya Ghar subsidy slabs. Estimates, not audited figures.
+            Grid factor: CEA 0.71 kg/kWh + 10% wire/grid loss (0.781 kg/kWh). Solar: planning estimates using PM Surya Ghar subsidy slabs.
           </div>
           <div style={{ marginTop: "6px", fontSize: "12.5px" }}>
             <AppDownload variant="inline" />
@@ -62,7 +62,7 @@ export function AppShell({ viewer, setup, children }: { viewer: Viewer; setup?: 
         ) : null}
       </footer>
 
-      <Dock items={NAV[viewer.role]} />
+      <Dock items={NAV[viewer.role]} moreGroups={viewer.role === "citizen" ? CITIZEN_MORE : undefined} />
     </>
   );
 }

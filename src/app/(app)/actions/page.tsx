@@ -6,7 +6,6 @@ import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
 import { KeyPoints } from "@/components/ui/key-points";
 import { GameDeck } from "@/components/gamification/game-deck";
-import { Stat } from "@/components/ui/field";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
 import { weekStrip } from "@/lib/calculations/gamification";
 import { istDate } from "@/lib/dates";
@@ -16,7 +15,7 @@ import { num } from "@/lib/format";
 import { getActionsView, type TaskView } from "@/services/actions";
 import { deckRating, getRating } from "@/services/rating";
 import Link from "next/link";
-import { Check, Shield, Sparkles } from "lucide-react";
+import { Check, Clock, Flame, Shield, Sparkles, Trophy } from "lucide-react";
 
 export const metadata: Metadata = { title: "Behavioural Nudges & Micro-Tasks" };
 
@@ -70,31 +69,54 @@ export default async function ActionsPage() {
 
   return (
     <>
-      <p className="eyebrow">Nudges & micro-tasks</p>
-      <h1>Actionable Everyday Habits</h1>
+      <p className="eyebrow">Nudges &amp; micro-tasks</p>
+      <h1>Everyday Habits</h1>
       <KeyPoints
         className="page-points"
         items={[
-          { icon: <Sparkles size={14} aria-hidden="true" />, text: <>Picked for <b>your home</b> and the hour</> },
-          { text: <>Snap a photo → <b>AI checks it</b> in seconds</>, tone: "sun" },
-          { text: "10 points per kg CO₂ cut", tone: "plain" },
+          { icon: <Sparkles size={14} aria-hidden="true" />, text: <>Tailored to <b>your home</b></> },
+          { text: <>Snap live photo → <b>AI checks</b> in seconds</>, tone: "sun" },
+          { text: "10 pts / kg CO₂", tone: "plain" },
         ]}
       />
 
-      <GameDeck
-        rating={deckRating(rating)}
-        points={progress.points}
-        level={progress.level}
-        streak={progress.streak}
-        week={weekStrip(progress.completions.filter((c) => c.taskId !== BILL_SAVINGS_TASK_ID).map((c) => c.completedOn), istDate())}
-        pointsToday={progress.pointsToday}
-        dailyGoal={progress.dailyGoal}
-        quests={quests}
-      />
-
-      <section className="stats" aria-label="Impact">
-        <Stat label="CO₂e Avoided" value={`${num(progress.kgAvoided)} kg`} tone="good" note="Lifetime reduction from your actions" />
+      <section className="dash-kpi-strip" aria-label="Today's action summary">
+        <div className="dash-kpi">
+          <span className="dash-kpi-label">Today&apos;s Points</span>
+          <strong className="dash-kpi-value">{progress.pointsToday} <small style={{ fontSize: "13px", fontWeight: 600 }}>/ {progress.dailyGoal}</small></strong>
+          <small>{progress.pointsToday >= progress.dailyGoal ? "Daily goal reached!" : `${progress.dailyGoal - progress.pointsToday} more to goal`}</small>
+        </div>
+        <div className="dash-kpi">
+          <span className="dash-kpi-label">Action Streak</span>
+          <strong className="dash-kpi-value"><Flame size={16} aria-hidden="true" style={{ color: "var(--surya-600)" }} /> {progress.streak.current}d</strong>
+          <small>Best: {progress.streak.longest} days</small>
+        </div>
+        <Link href="/schedule" className="dash-kpi">
+          <span className="dash-kpi-label">Peak Shifter</span>
+          <strong className="dash-kpi-value"><Clock size={16} aria-hidden="true" style={{ color: "var(--forest-700)" }} /> Cleanest hour</strong>
+          <small>{num(progress.kgAvoided)} kg CO₂ avoided →</small>
+        </Link>
       </section>
+
+      <details className="dash-drawer" style={{ marginBottom: "20px" }}>
+        <summary>
+          <span><Trophy size={15} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: "6px" }} />Weekly Progress, Quests &amp; Green Rating</span>
+          <small>{rating.rounds ? `Rating ${rating.rating}` : "Unrated"} · {quests.length} available</small>
+        </summary>
+        <div className="dash-drawer-body">
+          <GameDeck
+            compact
+            rating={deckRating(rating)}
+            points={progress.points}
+            level={progress.level}
+            streak={progress.streak}
+            week={weekStrip(progress.completions.filter((c) => c.taskId !== BILL_SAVINGS_TASK_ID).map((c) => c.completedOn), istDate())}
+            pointsToday={progress.pointsToday}
+            dailyGoal={progress.dailyGoal}
+            quests={quests}
+          />
+        </div>
+      </details>
 
       <Card
         title="Suggestions for right now"

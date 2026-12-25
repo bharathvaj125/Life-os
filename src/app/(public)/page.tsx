@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BrandLockup } from "@/components/brand/brand-logo";
+import { BrandLockup, BrandLogo } from "@/components/brand/brand-logo";
 import { AdminLogin } from "@/components/admin/admin-controls";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { DemoAccounts } from "@/components/welcome/demo-accounts";
@@ -71,15 +71,28 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="auth-right" aria-label="Sign in">
+        <div className="auth-mobile-brand">
+          <BrandLogo href="/" label="LiFE-OS" size={38} />
+          <ThemeToggle />
+        </div>
         <div className="auth-right-top">
           <ThemeToggle />
         </div>
         <div className="auth-form-wrap">
-          <p className="eyebrow">Sign in</p>
-          <h1>Welcome back</h1>
-          <p className="intro" style={{ fontSize: "16px", marginBottom: "22px" }}>
-            {googleEnabled() ? "Sign in with Google or your email" : "Sign in with your email"}, or look around first with a demo account.
+          <p className="eyebrow">Get started</p>
+          <h1>Welcome to LiFE-OS</h1>
+          <p className="intro" style={{ fontSize: "15.5px", marginBottom: "18px" }}>
+            Track your real electricity, gas &amp; travel CO₂ in 2 minutes. Sign in, create a home, or test a demo account.
           </p>
+
+          <div className="auth-cta-row">
+            <Link className="button button-outline" href="/register" style={{ flex: 1 }}>
+              Create household
+            </Link>
+            <Link className="button button-outline" href="/register?as=installer" style={{ flex: 1 }}>
+              Installer sign-up
+            </Link>
+          </div>
 
           {googleProblem ? (
             <p className="form-error" role="alert" style={{ marginBottom: "14px" }}>
@@ -91,20 +104,13 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
               <GoogleButton />
               <div className="divider-label">or sign in with email</div>
             </>
-          ) : null}
+          ) : (
+            <div className="divider-label">sign in with email</div>
+          )}
           <SignInForm />
 
-          <div className="divider-label">or try a demo account</div>
+          <div className="divider-label">or try instantly with demo data</div>
           <DemoAccounts />
-
-          <div className="auth-links">
-            <span>
-              New household? <Link className="text-link" href="/register">Create an account</Link>
-            </span>
-            <span>
-              Solar installer? <Link className="text-link" href="/register?as=installer">Register your business</Link>
-            </span>
-          </div>
 
           <AppDownload />
 

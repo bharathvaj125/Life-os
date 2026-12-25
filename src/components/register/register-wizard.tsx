@@ -15,7 +15,7 @@ import type { Equipment, HomeType, Ownership, RoofAccess, VendorService } from "
 
 type Kind = "citizen" | "installer";
 
-const CITIZEN_STEPS = ["Account", "Your home", "Your bill", "Equipment", "Review"];
+const CITIZEN_STEPS = ["Account", "Your home", "Equipment", "Review"];
 const INSTALLER_STEPS = ["Account", "Business", "Review"];
 
 interface Form {
@@ -170,24 +170,10 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
         </form>
       ) : null}
 
-      {/* ---------- Household: bill ---------- */}
+      {/* ---------- Household: equipment ---------- */}
       {kind === "citizen" && step === 2 ? (
         <form className="form" onSubmit={next} style={{ maxWidth: "none" }}>
-          <p className="muted" style={{ margin: 0 }}>Nothing to type here. Right after you sign up, a short setup gets your bill and your gas SMS and shows your footprint. You can skip it and finish later.</p>
-          <ol className="bill-next">
-            <li><strong>Open TNPDCL&apos;s e-Invoice or Quick Pay</strong> from the next screen and enter your consumer number.</li>
-            <li><strong>Download the bill PDF</strong> and upload it as it is. In the Android app this is one step.</li>
-            <li><strong>Add your gas refill SMS</strong>, then <strong>see your footprint</strong> from the bill and the SMS.</li>
-          </ol>
-          <p className="muted" style={{ margin: 0, fontSize: "13.5px" }}>In Andhra Pradesh? Open your DISCOM&apos;s page (APSPDCL, APCPDCL or APEPDCL) in the LiFE-OS app instead.</p>
-          <Actions step={step} back={back} />
-        </form>
-      ) : null}
-
-      {/* ---------- Household: equipment ---------- */}
-      {kind === "citizen" && step === 3 ? (
-        <form className="form" onSubmit={next} style={{ maxWidth: "none" }}>
-          <p className="muted" style={{ margin: 0 }}>Tick what you have. Tips, daily tasks and tools will only cover these, so you never see advice for things you do not own.</p>
+          <p className="muted" style={{ margin: 0 }}>Tick what you have. Tips, daily tasks and solar plans adapt automatically to your home.</p>
           <EquipmentPicker value={form.equipment} onChange={(equipment) => set({ equipment })} />
           <Actions step={step} back={back} />
         </form>

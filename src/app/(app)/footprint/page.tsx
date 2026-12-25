@@ -19,6 +19,7 @@ import { discomForPincode, isApPincode } from "@/lib/bills/ap-discoms";
 import { scannedPeriods } from "@/services/bills";
 import { getFootprintView } from "@/services/footprint";
 import { OdometerUpload } from "@/components/odometer/odometer-upload";
+import { FootprintEntryTabs } from "@/components/footprint/footprint-entry-tabs";
 import { getOdometerView } from "@/services/odometer";
 import { listLpgRefills } from "@/services/lpg";
 import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/best-cuts";
@@ -58,15 +59,27 @@ export default async function FootprintPage() {
 
   const inAp = isApPincode(user.pincode);
   const billCard = inAp ? (
-    <Card title="Your units from your DISCOM (Andhra Pradesh)" id="bill" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
+    <Card title="Your units from your DISCOM (Andhra Pradesh)" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
       <ApMeter suggested={discomForPincode(user.pincode)} />
-      <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>Rupee figures in LiFE-OS use Tamil Nadu&apos;s TNPDCL slabs, so read them as a rough guide. The kg of CO₂ are right for Andhra Pradesh too (same national grid factor).</p>
+      <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>Rupee figures use Tamil Nadu&apos;s TNPDCL slabs as a rough guide; kg CO₂ matches Andhra Pradesh too.</p>
       <SavedBills history={bills} />
     </Card>
   ) : (
-    <Card title="Official bill from TNPDCL" id="bill" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
+    <Card title="Official bill from TNPDCL" className="card-accent-green" icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
       <OfficialBill />
       <SavedBills history={bills} />
+    </Card>
+  );
+
+  const lpgCard = (
+    <Card title="Cooking gas (refill SMS)" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+      <LpgSms refills={refills} aiOn={aiEnabled()} />
+    </Card>
+  );
+
+  const odometerCard = (
+    <Card title="Odometer (real km)" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
+      <OdometerUpload view={odometer} />
     </Card>
   );
 
@@ -147,8 +160,15 @@ export default async function FootprintPage() {
         </div>
       ) : null}
 
-      {/* Always in the same place: moving it after the first bill would reset the card and hide its result. */}
-      {billCard}
+      {/* Unified 1-2-3 entry tabs: keeps the screen focused and shows what to enter & how */}
+      <FootprintEntryTabs
+        hasBill={bills.rows.length > 0}
+        hasGas={refills.length > 0}
+        hasTravel={odometer.distances.some((d) => d.kmPerMonth !== null)}
+        billSlot={billCard}
+        lpgSlot={lpgCard}
+        odometerSlot={odometerCard}
+      />
 
       <Card title="Your biggest carbon cuts" id="best-cuts" className="card-accent-green" icon={<TrendingDown size={20} className="card-icon" style={{ margin: 0 }} />}>
         {latest ? (
@@ -196,15 +216,6 @@ export default async function FootprintPage() {
           <AiCoach />
         </Card>
       ) : null}
-
-
-      <Card title="Cooking gas (refill SMS)" id="lpg" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-        <LpgSms refills={refills} aiOn={aiEnabled()} />
-      </Card>
-
-      <Card title="Odometer (real km)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
-        <OdometerUpload view={odometer} />
-      </Card>
 
       <div className="split">
         <Card title="Emissions Trajectory" className="card-accent-green" icon={<BarChart3 size={20} className="card-icon" style={{ margin: 0 }} />}>

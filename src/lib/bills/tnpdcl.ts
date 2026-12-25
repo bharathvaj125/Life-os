@@ -60,8 +60,8 @@ export type TnpdclServiceKey = "einvoice" | "quickpay";
  * Android app's Config.kt.
  */
 export const TNPDCL_SERVICES: { key: TnpdclServiceKey; title: string; what: string; url: string }[] = [
-  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Any month's bill as a PDF, from Oct 2023. Needs your consumer number and registered mobile number. No login.", url: "https://www.tnebnet.org/awp/einvoice" },
-  { key: "quickpay", title: "Quick Pay", what: "Your latest bill with only your consumer number. You can pay it here too.", url: TNPDCL_QUICKPAY_URL },
+  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Any month since Oct 2023 · consumer no. + registered mobile · no login", url: "https://www.tnebnet.org/awp/einvoice" },
+  { key: "quickpay", title: "Quick Pay", what: "Latest bill · consumer no. only · pay here too", url: TNPDCL_QUICKPAY_URL },
 ];
 
 export function isTnpdclHost(url: string): boolean {

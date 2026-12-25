@@ -31,7 +31,7 @@ export function WhatIfCard({ acCount, hasGeyser, baseline }: Props) {
 
   return (
     <Card title="Try a change" className="card-accent-surya" icon={<Sliders size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-      <p className="muted" style={{ margin: "0 0 16px" }}>Slide a habit and see what a month of it could save. Nothing is saved until you do it from Actions.</p>
+      <p className="muted" style={{ margin: "0 0 16px" }}>Slide a habit → see a month&apos;s saving. Nothing is saved here.</p>
 
       <div className="whatif">
         <div className="whatif-controls">
@@ -71,12 +71,12 @@ export function WhatIfCard({ acCount, hasGeyser, baseline }: Props) {
             {r.inrPerMonth !== null ? (r.inrPerMonth > 0 ? <li><b>₹{fmt(r.inrPerMonth)}</b> off your bill, on the TNPDCL slabs</li> : <li>No rupee change: your bill is inside the free units</li>) : null}
             {r.pctOfBill !== null ? <li><b>{fmt(r.pctOfBill, 1)}%</b> of your month&apos;s units</li> : null}
           </ul>
-          {r.capped && baseline ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>Held to {HABIT_CAP * 100}% of your {fmt(baseline.kwh, 1)} units a month. Your hours are shorter than the assumptions below.</p> : null}
+          {r.capped && baseline ? <p className="muted" style={{ margin: "8px 0 0", fontSize: "12.5px" }}>Capped at {HABIT_CAP * 100}% of your {fmt(baseline.kwh, 1)} units a month.</p> : null}
         </div>
       </div>
 
       <p className="muted" style={{ margin: "14px 0 0", fontSize: "12.5px" }}>
-        Assumes {ASSUMPTIONS.acHoursPerDay} hours of AC a day at {ASSUMPTIONS.acKw} kW and about {ASSUMPTIONS.acSavingPerDegree * 100}% saved per degree, a {ASSUMPTIONS.geyserKw} kW geyser, and about {ASSUMPTIONS.standbyKwhPerDay} kWh a day of standby load. Planning estimates, not a measurement of your home.
+        Estimate: AC {ASSUMPTIONS.acHoursPerDay} h/day at {ASSUMPTIONS.acKw} kW, {ASSUMPTIONS.acSavingPerDegree * 100}% per °C · {ASSUMPTIONS.geyserKw} kW geyser · {ASSUMPTIONS.standbyKwhPerDay} kWh/day standby.
       </p>
       <div style={{ marginTop: "14px" }}>
         <Link className="text-link" href="/actions">

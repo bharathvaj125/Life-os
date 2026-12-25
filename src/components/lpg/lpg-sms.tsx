@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Inbox, MessageSquareText, Share2 } from "lucide-react";
+import { CheckCircle2, Inbox, Keyboard, MessageSquareText, Share2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KeyPoints } from "@/components/ui/key-points";
 import { FormError } from "@/components/ui/field";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
@@ -55,14 +56,14 @@ export function LpgSms({ refills, aiOn }: { refills: { date: string }[]; aiOn: b
         const data = JSON.parse(raw) as { denied: boolean; messages: FoundSms[] };
         if (data.denied) {
           setFound(null);
-          setFindNote("SMS permission was not given, so nothing was read. You can still share one SMS or paste it below.");
+          setFindNote("SMS permission not given, so nothing was read. Paste one SMS below instead.");
           return;
         }
         setFound(data.messages);
         setPicked(data.messages.map(() => true));
-        setFindNote(data.messages.length ? null : "No refill SMS from Indane, HP Gas or Bharat Gas in the last 4 months on this phone.");
+        setFindNote(data.messages.length ? null : "No gas refill SMS on this phone in the last 4 months.");
       } catch {
-        setFindNote("The SMS could not be read. Share one SMS or paste it below.");
+        setFindNote("The SMS could not be read. Paste one below instead.");
       }
     };
     const first = window.setTimeout(() => {
@@ -117,17 +118,25 @@ export function LpgSms({ refills, aiOn }: { refills: { date: string }[]; aiOn: b
 
   return (
     <div className="lpg">
-      <p className="muted" style={{ margin: 0 }}>
-        Nothing to type. Your gas company sends an SMS for every refill. Send it here and the cylinders count from it.
-      </p>
+      <KeyPoints
+        items={[
+          { icon: <MessageSquareText size={14} aria-hidden="true" />, text: <><b>1 refill SMS = 1 cylinder</b></>, tone: "sun" },
+          { icon: <Keyboard size={14} aria-hidden="true" />, text: <b>Nothing to type</b> },
+          { text: "Each booking counts once", tone: "plain" },
+        ]}
+      />
       {canFind ? (
         <div className="lpg-find">
           <Button type="button" className="button-surya" disabled={pending || looking} onClick={findInInbox}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><Inbox size={15} /> {looking ? "Looking…" : "Find my gas SMS"}</span>
           </Button>
-          <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>
-            The app asks once to read SMS. It picks only refill SMS from gas companies (last 4 months) and shows them to you first. Nothing is sent until you tap Add.
-          </p>
+          <KeyPoints
+            items={[
+              { text: "Gas company SMS only", tone: "plain" },
+              { text: "Last 4 months", tone: "plain" },
+              { text: <>You pick what is sent</>, tone: "plain" },
+            ]}
+          />
           {findNote ? <p className="muted" role="status" style={{ margin: 0 }}>{findNote}</p> : null}
           {found && found.length > 0 ? (
             <>
@@ -158,14 +167,13 @@ export function LpgSms({ refills, aiOn }: { refills: { date: string }[]; aiOn: b
           ) : null}
         </div>
       ) : null}
-      <ol className="bill-next">
+      <p className="lpg-how">
         {inApp ? (
-          <li><strong>Open the refill SMS</strong> in your Messages app, press and hold it, tap <Share2 size={13} aria-hidden="true" /> Share and choose <strong>LiFE-OS</strong>.</li>
+          <>{canFind ? "Or in" : "In"} Messages: hold the SMS → <Share2 size={13} aria-hidden="true" /> Share → <strong>LiFE-OS</strong>. Or paste it:</>
         ) : (
-          <li><strong>Copy the refill SMS</strong> from your phone (press and hold it, then Copy). In the LiFE-OS Android app you can share it straight in.</li>
+          <><strong>Copy the refill SMS</strong> and paste it here:</>
         )}
-        <li><strong>Check it here</strong> and tap Add refill. The booking number counts once, for one home.</li>
-      </ol>
+      </p>
       <label htmlFor="lpg-sms" className="sr-only">The refill SMS</label>
       <textarea id="lpg-sms" className="lpg-text" rows={4} maxLength={1500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the SMS from Indane, HP Gas or Bharat Gas here" />
       <Button type="button" className="button-surya" disabled={pending || text.trim().length < 20} onClick={send}>
@@ -175,14 +183,17 @@ export function LpgSms({ refills, aiOn }: { refills: { date: string }[]; aiOn: b
       {done ? (
         <p role="status" className="form-ok" style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}><CheckCircle2 size={16} /> {done}</p>
       ) : null}
-      <p className="muted" style={{ margin: 0, fontSize: "12.5px" }}>
-        {aiOn ? "The AI reads the SMS and checks it looks like your gas company's own message." : "The SMS is read by fixed rules: brand, booking number and date."} Only the refill date and a one-way code of the booking number are kept.
+      <p className="muted" style={{ margin: 0, fontSize: "12.5px", display: "flex", gap: "6px", alignItems: "center" }}>
+        <ShieldCheck size={13} aria-hidden="true" /> {aiOn ? "Checked by AI" : "Read by fixed rules"} · kept: only the date and a one-way code
       </p>
       {refills.length > 0 ? (
-        <p style={{ margin: 0, fontSize: "13.5px" }}>
-          <strong>Refills added:</strong> {refills.slice(0, 6).map((r) => r.date).join(", ")}
-          {refills.length > 6 ? ` and ${refills.length - 6} more` : ""}
-        </p>
+        <KeyPoints
+          label="Refills added"
+          items={[
+            { icon: <CheckCircle2 size={13} aria-hidden="true" />, text: <b>{refills.length} refill{refills.length === 1 ? "" : "s"} added</b> },
+            ...refills.slice(0, 5).map((r) => ({ text: r.date, tone: "plain" as const })),
+          ]}
+        />
       ) : null}
     </div>
   );

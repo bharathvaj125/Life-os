@@ -13,9 +13,20 @@ export async function ensureDemoAccount(key: DemoKey, now: Date = new Date()): P
   const repo = getRepository();
   const existing = await repo.getUser(demoUserId(key));
   if (existing) {
-    // Demo accounts made earlier keep their data but pick up the current display name.
-    const current = buildDemoAccount(key, now).user.displayName;
-    return existing.displayName === current ? existing : ((await repo.updateUser(existing.id, { displayName: current })) ?? existing);
+    // Demo accounts made earlier keep their data but pick up the current name and home profile (PIN code,
+    // home, equipment), so a change to the demo homes reaches databases that already have them.
+    const want = buildDemoAccount(key, now).user;
+    const patch = {
+      displayName: want.displayName,
+      pincode: want.pincode,
+      householdSize: want.householdSize,
+      homeType: want.homeType,
+      ownership: want.ownership,
+      roofAccess: want.roofAccess,
+      equipment: want.equipment,
+    };
+    const differs = (Object.keys(patch) as (keyof typeof patch)[]).some((k) => patch[k] !== undefined && JSON.stringify(patch[k]) !== JSON.stringify(existing[k]));
+    return differs ? ((await repo.updateUser(existing.id, patch)) ?? existing) : existing;
   }
 
   // The first demo visit on a fresh database also loads the sample households and vendors, so nothing looks empty.

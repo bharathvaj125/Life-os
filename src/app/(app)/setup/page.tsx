@@ -59,7 +59,6 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       {step === "bill" ? (
         <>
-          <p className="intro">{inAp ? "Bring your units in from your DISCOM's own page. Nothing to type." : "Get your bill PDF straight from TNPDCL. Nothing to type: the app reads the units from it."}</p>
           <Card title={inAp ? "Units from your DISCOM" : "Bill from TNPDCL"} icon={<Landmark size={20} className="card-icon" style={{ margin: 0 }} />}>
             {inAp ? <ApMeter suggested={discomForPincode(user.pincode)} /> : <OfficialBill />}
           </Card>
@@ -74,7 +73,6 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
       {step === "gas" ? (
         <>
-          <p className="intro">Your gas company sends an SMS for each refill. Add it here and the app works out the gas you use. Nothing to type.</p>
           <Card title="Cooking gas refill SMS" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
             <LpgSms refills={refills} aiOn={aiEnabled()} />
           </Card>
@@ -91,12 +89,12 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         <>
           {latest && status.bill ? (
             <>
-              <p className="intro">Worked out from your {status.gas && status.usesGas ? "bill and your gas SMS" : "bill"}, with the official emission factors.</p>
+              <p className="intro">From your {status.gas && status.usesGas ? "bill and gas SMS" : "bill"} · official emission factors</p>
               <div className="setup-total">
                 <Leaf size={28} aria-hidden="true" />
                 <div>
                   <b>{num(latest.totalKg)} kg CO₂</b>
-                  <span>a month ({formatPeriod(latest.period)}) · about {num(Math.round(latest.totalKg * 12))} kg a year · {num(Math.round((latest.totalKg / Math.max(1, user.householdSize)) * 10) / 10)} kg per person a month</span>
+                  <span>a month ({formatPeriod(latest.period)}) · {num(Math.round(latest.totalKg * 12))} kg a year · {num(Math.round((latest.totalKg / Math.max(1, user.householdSize)) * 10) / 10)} kg per person</span>
                 </div>
               </div>
               <div className="fp-now">
@@ -115,16 +113,16 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
                 <div>
                   <span>Travel</span>
                   <b>{num(latest.commuteKg)} kg</b>
-                  <small>Add odometer photos on the Footprint page</small>
+                  <small>Add odometer photos later</small>
                 </div>
               </div>
             </>
           ) : (
-            <p className="intro">Your footprint is worked out from your electricity bill, so it shows here once the bill is added.</p>
+            <p className="intro">Your footprint shows here once your bill is added.</p>
           )}
           {!status.done ? (
             <div className="callout surya">
-              <strong>Still to add:</strong> {[!status.bill && "your electricity bill", !status.gas && "your cooking gas SMS"].filter(Boolean).join(" and ")}. You can do it now or later: the app will remind you.
+              <strong>Still to add:</strong> {[!status.bill && "electricity bill", !status.gas && "cooking gas SMS"].filter(Boolean).join(" and ")}. Now or later: the app will remind you.
               <div style={{ marginTop: "10px" }}>
                 <Link className="button button-surya" href={`/setup?step=${status.next}`}>Add it now</Link>
               </div>

@@ -32,7 +32,7 @@ export interface ApMeterResult {
 
 /**
  * Saves the units from an Andhra Pradesh DISCOM page that the household opened in the LiFE-OS app and chose to send.
- * The page text is read by the bill rules (service number, readings, units, month) and, when the AI is on, by Claude,
+ * The page text is read by the bill rules (service number, readings, units, month) and, when the AI is on, by the AI model,
  * which also reads smart-meter usage pages the rules do not know. Where both read a number they must agree. The
  * service number counts for one account per month, as with TNPDCL bills. The page text is not kept.
  *

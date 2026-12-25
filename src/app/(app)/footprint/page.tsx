@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { LpgSms } from "@/components/lpg/lpg-sms";
 import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
+import { KeyPoints } from "@/components/ui/key-points";
 import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 import { requireUser } from "@/lib/auth/session";
 import { formatPeriod } from "@/lib/dates";
@@ -24,7 +26,7 @@ import { bestCuts, INDUCTION_GRID_KG_PER_CYLINDER } from "@/lib/calculations/bes
 import { inr } from "@/lib/format";
 import { AiCoach } from "@/components/footprint/ai-coach";
 import { aiEnabled } from "@/services/ai";
-import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, Flame, Gauge, Landmark, Leaf, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BadgeCheck, BarChart3, Bus, Flame, Gauge, Gift, Keyboard, Landmark, Leaf, Sparkles, TrendingDown } from "lucide-react";
 
 export const metadata: Metadata = { title: "Personalised Footprint Tracker" };
 
@@ -73,7 +75,14 @@ export default async function FootprintPage() {
     <>
       <p className="eyebrow">Footprint tracker</p>
       <h1>Your Carbon Baseline & History</h1>
-      <p className="intro">{inAp ? "Bring your units in from your DISCOM's own page. Nothing to type. See your footprint and what to cut first." : "Get your bill from TNPDCL. Nothing to type. See your footprint, what you save, and cut units by 5% or more for a bonus."}</p>
+      <KeyPoints
+        className="page-points"
+        items={[
+          { icon: <Landmark size={14} aria-hidden="true" />, text: inAp ? <>Units from <b>your DISCOM</b></> : <>Bill from <b>TNPDCL</b></> },
+          { icon: <Keyboard size={14} aria-hidden="true" />, text: <b>Nothing to type</b> },
+          { icon: <Gift size={14} aria-hidden="true" />, text: <>Cut units <b>5%+</b> → bonus points</>, tone: "sun" },
+        ]}
+      />
 
       {latest ? (
         <>
@@ -145,21 +154,27 @@ export default async function FootprintPage() {
       <Card title="Your biggest carbon cuts" id="best-cuts" className="card-accent-green" icon={<TrendingDown size={20} className="card-icon" style={{ margin: 0 }} />}>
         {latest ? (
           <>
-            <p className="muted" style={{ margin: "0 0 12px" }}>
-              For your home, biggest first. Your home makes about <strong>{num(Math.round(latest.totalKg * 12))} kg of CO₂ a year</strong>. Each change shows its own cut. They overlap, so do not add them up.
-            </p>
+            <KeyPoints
+              className="card-points"
+              items={[
+                { icon: <Leaf size={14} aria-hidden="true" />, text: <>Your home: <b>{num(Math.round(latest.totalKg * 12))} kg CO₂ a year</b></> },
+                { text: "Biggest cut first", tone: "plain" },
+              ]}
+            />
             <ol className="cuts">
               {cuts.map((c) => (
                 <li key={c.id}>
                   <div className="cut-main">
                     <strong>{c.title}</strong>
-                    <p>{c.how}</p>
-                    <small>{c.upfrontInr ? `Costs about ${inr(c.upfrontInr.low)}–${inr(c.upfrontInr.high)}` : "Free"}</small>
+                    <p className="muted">{c.how}</p>
+                    <div className="cut-tags">
+                      {c.inrPerYear > 0 ? <span className="chip">Saves {inr(c.inrPerYear)}/yr</span> : <span className="chip plain">Bill in free units</span>}
+                      {c.upfrontInr ? <span className="chip surya">{inr(c.upfrontInr.low)}–{inr(c.upfrontInr.high)} once</span> : <span className="chip">Free</span>}
+                    </div>
                   </div>
                   <div className="cut-side">
                     <b>−{num(c.kgPerYear)} kg</b>
                     <span>CO₂ a year</span>
-                    <span>{c.inrPerYear > 0 ? `saves ${inr(c.inrPerYear)} a year` : "bill already in free units"}</span>
                   </div>
                 </li>
               ))}
@@ -168,7 +183,7 @@ export default async function FootprintPage() {
               <ul>
                 {cuts.map((c) => <li key={c.id}><strong>{c.title}:</strong> {c.assumption}</li>)}
               </ul>
-              <p>The cuts overlap a little, so the real total is a bit lower. Checked changes earn 10 green points per kg of CO₂ they cut.</p>
+              <p>Each change shows its own cut. They overlap a little, so do not add them up: the real total is a bit lower. Checked changes earn 10 green points per kg of CO₂ they cut.</p>
               <p>No induction stove here: on today&apos;s grid a cylinder&apos;s worth of induction cooking makes about {INDUCTION_GRID_KG_PER_CYLINDER} kg of CO₂ against 42 kg from LPG, so it only helps with your own solar.</p>
             </More>
           </>
@@ -184,13 +199,18 @@ export default async function FootprintPage() {
       ) : null}
 
 
-      {show.lpg ? (
-        <Card title="Cooking gas from your refill SMS" id="lpg" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+      <Card title="Cooking gas (refill SMS)" id="lpg" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
+        {show.lpg ? (
           <LpgSms refills={refills} aiOn={aiEnabled()} />
-        </Card>
-      ) : null}
+        ) : (
+          <div style={{ display: "grid", gap: "10px", justifyItems: "start" }}>
+            <KeyPoints items={[{ icon: <Flame size={14} aria-hidden="true" />, text: <>Your home profile: <b>no LPG</b></>, tone: "plain" }]} />
+            <Link className="button button-outline" href="/profile">Cook with LPG? Update my home</Link>
+          </div>
+        )}
+      </Card>
 
-      <Card title="Odometer photo (real km driven)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
+      <Card title="Odometer (real km)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>
         <OdometerUpload view={odometer} />
       </Card>
 
@@ -202,10 +222,9 @@ export default async function FootprintPage() {
 
         <Card title="Cooking gas and travel" className="card-accent-surya" icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}>
           {months.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Get your bill first (above). Gas and travel are then added to it by themselves.</p>
+            <p className="muted" style={{ margin: 0 }}>Add your bill first. Gas and travel then join it by themselves.</p>
           ) : (
             <>
-              <p className="muted" style={{ margin: "0 0 10px" }}>Nothing to type: gas comes from your refill SMS and km from AI-read odometer photos.</p>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -228,11 +247,14 @@ export default async function FootprintPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="muted" style={{ margin: "10px 0 0", fontSize: "12.5px" }}>
-                {show.lpg ? <>Gas: refills in that month and the two before, divided by 3 ({EMISSION_FACTORS.lpgKgPerCylinder} kg CO₂ a cylinder). <a href="#lpg">Add a refill SMS</a>. </> : null}
-                {show.car || show.bike ? <>Km: from two or more approved odometer photos. <a href="#odometer">Send an odometer photo</a>. </> : null}
-                Bus and metro count through the bus or metro photo action.
-              </p>
+              <KeyPoints
+                className="card-points-end"
+                items={[
+                  show.lpg && { icon: <Flame size={14} aria-hidden="true" />, text: <a href="#lpg">Gas: <b>refill SMS</b>, 3-month average</a>, tone: "sun" },
+                  (show.car || show.bike) && { icon: <Gauge size={14} aria-hidden="true" />, text: <a href="#odometer">Km: <b>odometer photos</b></a> },
+                  { icon: <Bus size={14} aria-hidden="true" />, text: "Bus and metro: photo action", tone: "plain" },
+                ]}
+              />
             </>
           )}
         </Card>

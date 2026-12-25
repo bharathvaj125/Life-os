@@ -4,6 +4,7 @@ import { Award, Gift, Leaf, ListOrdered, Lock, Percent, ShieldCheck, ShoppingBag
 import { ScratchDeck } from "@/components/rewards/scratch-card";
 import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
+import { KeyPoints } from "@/components/ui/key-points";
 import { requireUser } from "@/lib/auth/session";
 import { PRIZE_FALLBACK_POINTS, REWARD_ODDS, REWARD_STORE } from "@/lib/calculations/rewards";
 import { PRIZES, VOUCHER_DAYS } from "@/lib/calculations/prizes";
@@ -28,7 +29,14 @@ export default async function RewardsPage() {
     <>
       <p className="eyebrow">Rewards</p>
       <h1>Green points for real carbon cuts</h1>
-      <p className="intro">10 points for every kg of CO₂ your home really cuts. Scratch cards can hold real prizes.</p>
+      <KeyPoints
+        className="page-points"
+        items={[
+          { icon: <Leaf size={14} aria-hidden="true" />, text: <><b>10 points</b> per kg CO₂ cut</> },
+          { text: "Only checked cuts count", tone: "plain" },
+          { text: <>Scratch cards can hold <b>real prizes</b></>, tone: "sun" },
+        ]}
+      />
 
       <div className="green-wallet">
         <div className="green-total"><Leaf size={22} aria-hidden="true" /><b>{num(g.total)}</b><span>green points</span></div>

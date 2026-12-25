@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -7,6 +7,10 @@ const reply = (obj: unknown, finishReason = "STOP") =>
 
 describe("Gemini as the AI", () => {
   const fetchMock = vi.fn();
+  // The AI module pulls in both SDKs; loading it cold can take longer than one test's 5 s on a busy machine.
+  beforeAll(async () => {
+    await import("@/services/ai");
+  }, 60_000);
   beforeEach(() => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "test-key");

@@ -66,7 +66,7 @@ export function bestCuts(input: CutInput): Cut[] {
     if (s.viable) {
       add({
         id: "rooftop-solar", title: `Rooftop solar, about ${s.capacityKwp} kW`, kind: "big", taskId: "solar-installed",
-        how: "Measure your roof on the Solar page for an exact size, then get two quotes from TEDA or PM Surya Ghar listed installers.",
+        how: "Measure your roof, then get two quotes.",
         kgPerYear: (s.co2AvoidedKgPerYear.low + s.co2AvoidedKgPerYear.high) / 2,
         inrPerYear: Math.round((s.annualSavingsInr.low + s.annualSavingsInr.high) / 2),
         upfrontInr: s.netCostInr,
@@ -77,38 +77,38 @@ export function bestCuts(input: CutInput): Cut[] {
 
   const fans = Math.min(4, Math.max(2, input.householdSize));
   const fan = fit(fans * 0.045 * 12 * 330, SHARE_CAP.fans);
-  add({ id: "bldc-fans", title: `Swap ${fans} ceiling fans for BLDC fans`, kind: "buy", taskId: "bldc-fan", how: "Replace the fans that run longest first. Buy BEE 5-star BLDC models.", kgPerYear: fan.kwh * G, inrPerYear: billSaving(fan.kwh), upfrontInr: { low: fans * 2800, high: fans * 4000 }, assumption: `${fans} fans, 45 W saved each, 12 hours a day, 330 days a year.${fan.note}` });
+  add({ id: "bldc-fans", title: `Swap ${fans} ceiling fans for BLDC fans`, kind: "buy", taskId: "bldc-fan", how: "Longest-running fans first. BEE 5-star.", kgPerYear: fan.kwh * G, inrPerYear: billSaving(fan.kwh), upfrontInr: { low: fans * 2800, high: fans * 4000 }, assumption: `${fans} fans, 45 W saved each, 12 hours a day, 330 days a year.${fan.note}` });
 
   const acs = has("acCount", 0);
   if (acs > 0) {
     const ac = fit(acs * 1.1 * 8 * 200 * 0.12, SHARE_CAP.ac);
-    add({ id: "ac-24", title: "Keep the AC at 24–26 °C", kind: "habit", taskId: "ac-setpoint", how: "Set it to 24 °C or warmer and use the fan with it. Close curtains on the sunny side.", kgPerYear: ac.kwh * G, inrPerYear: billSaving(ac.kwh), upfrontInr: null, assumption: `${acs} AC${acs > 1 ? "s" : ""}, 1.1 kW, 8 hours a night, 200 nights, 2 °C warmer at 6% a degree.${ac.note}` });
+    add({ id: "ac-24", title: "Keep the AC at 24–26 °C", kind: "habit", taskId: "ac-setpoint", how: "24 °C or warmer, with the fan on.", kgPerYear: ac.kwh * G, inrPerYear: billSaving(ac.kwh), upfrontInr: null, assumption: `${acs} AC${acs > 1 ? "s" : ""}, 1.1 kW, 8 hours a night, 200 nights, 2 °C warmer at 6% a degree.${ac.note}` });
   }
 
   if (has("geyser", false)) {
     const swh = fit(2 * 1 * 330 * 0.8, SHARE_CAP.waterHeater);
-    add({ id: "solar-water-heater", title: "Solar water heater instead of the geyser", kind: "buy", taskId: "solar-water-heater", how: "A 100-litre heater suits 3 to 4 people. Keep the geyser only for cloudy days.", kgPerYear: swh.kwh * G, inrPerYear: billSaving(swh.kwh), upfrontInr: { low: 18000, high: 26000 }, assumption: `A 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun.${swh.note}` });
+    add({ id: "solar-water-heater", title: "Solar water heater instead of the geyser", kind: "buy", taskId: "solar-water-heater", how: "100 litres suits 3–4 people.", kgPerYear: swh.kwh * G, inrPerYear: billSaving(swh.kwh), upfrontInr: { low: 18000, high: 26000 }, assumption: `A 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun.${swh.note}` });
   }
 
   const led = fit(4 * 0.025 * 6 * 365, SHARE_CAP.lights);
-  add({ id: "led", title: "LED bulbs and tubes in the main rooms", kind: "buy", taskId: "led-swap", how: "Swap old tubes and CFLs in the rooms you use most.", kgPerYear: led.kwh * G, inrPerYear: billSaving(led.kwh), upfrontInr: { low: 600, high: 1200 }, assumption: `4 lights, 25 W saved each, 6 hours a day.${led.note}` });
+  add({ id: "led", title: "LED bulbs and tubes in the main rooms", kind: "buy", taskId: "led-swap", how: "Rooms you use most first.", kgPerYear: led.kwh * G, inrPerYear: billSaving(led.kwh), upfrontInr: { low: 600, high: 1200 }, assumption: `4 lights, 25 W saved each, 6 hours a day.${led.note}` });
 
   const standby = fit(0.015 * 20 * 365, SHARE_CAP.standby);
-  add({ id: "standby", title: "Switch off standby at the socket", kind: "habit", taskId: "standby-off", how: "TV, set-top box, chargers: one switch at night.", kgPerYear: standby.kwh * G, inrPerYear: billSaving(standby.kwh), upfrontInr: null, assumption: `15 W of standby for 20 hours a day.${standby.note}` });
+  add({ id: "standby", title: "Switch off standby at the socket", kind: "habit", taskId: "standby-off", how: "TV, set-top box, chargers: off at night.", kgPerYear: standby.kwh * G, inrPerYear: billSaving(standby.kwh), upfrontInr: null, assumption: `15 W of standby for 20 hours a day.${standby.note}` });
 
   if (has("petrolTwoWheeler", input.bikeKm > 0) && input.bikeKm > 0) {
     const km = input.bikeKm * 12;
     const evKwh = km * 0.025;
-    add({ id: "e-scooter", title: "Electric scooter instead of the petrol one", kind: "big", how: "Charge it at night or, with solar, at midday. Check the state EV policy for road-tax relief.", kgPerYear: km * (EMISSION_FACTORS.bikeKgPerKm - 0.025 * G), inrPerYear: Math.round((km / 45) * PETROL_INR_PER_L - evKwh * 5), upfrontInr: { low: 90000, high: 140000 }, assumption: `${input.bikeKm} km a month; petrol 0.05 kg/km against 25 Wh/km from the grid.` });
+    add({ id: "e-scooter", title: "Electric scooter instead of the petrol one", kind: "big", how: "Charge at night, or at midday with solar.", kgPerYear: km * (EMISSION_FACTORS.bikeKgPerKm - 0.025 * G), inrPerYear: Math.round((km / 45) * PETROL_INR_PER_L - evKwh * 5), upfrontInr: { low: 90000, high: 140000 }, assumption: `${input.bikeKm} km a month; petrol 0.05 kg/km against 25 Wh/km from the grid.` });
   }
 
   if (has("petrolCar", input.carKm > 0) && input.carKm > 0) {
     const km = input.carKm * 12 * 0.5;
-    add({ id: "bus-metro", title: "Take the bus or metro for half your car trips", kind: "habit", taskId: "transit-day", how: "Start with the daily commute. Chennai Metro and MTC buses take cards and UPI.", kgPerYear: km * (EMISSION_FACTORS.carKgPerKm - EMISSION_FACTORS.publicKgPerKm), inrPerYear: Math.round(km * ((PETROL_INR_PER_L / 15) - 1.5)), upfrontInr: null, assumption: `Half of ${input.carKm} km a month; car 0.17 kg/km, bus or metro 0.03 kg/km per person.` });
+    add({ id: "bus-metro", title: "Take the bus or metro for half your car trips", kind: "habit", taskId: "transit-day", how: "Start with the daily commute.", kgPerYear: km * (EMISSION_FACTORS.carKgPerKm - EMISSION_FACTORS.publicKgPerKm), inrPerYear: Math.round(km * ((PETROL_INR_PER_L / 15) - 1.5)), upfrontInr: null, assumption: `Half of ${input.carKm} km a month; car 0.17 kg/km, bus or metro 0.03 kg/km per person.` });
   }
 
   if (has("rooftopSolar", false) && has("lpg", input.lpgCylinders > 0) && input.lpgCylinders > 0) {
-    add({ id: "induction-solar", title: "Cook on induction at midday with your solar", kind: "buy", how: "Use your own solar power for midday cooking and keep LPG for the evening.", kgPerYear: input.lpgCylinders * 12 * 0.5 * EMISSION_FACTORS.lpgKgPerCylinder, inrPerYear: Math.round(input.lpgCylinders * 12 * 0.5 * 900), upfrontInr: { low: 2000, high: 4000 }, assumption: "Half the LPG replaced by solar-powered induction; a cylinder is about ₹900 and 42 kg of CO₂." });
+    add({ id: "induction-solar", title: "Cook on induction at midday with your solar", kind: "buy", how: "Midday cooking on your own solar.", kgPerYear: input.lpgCylinders * 12 * 0.5 * EMISSION_FACTORS.lpgKgPerCylinder, inrPerYear: Math.round(input.lpgCylinders * 12 * 0.5 * 900), upfrontInr: { low: 2000, high: 4000 }, assumption: "Half the LPG replaced by solar-powered induction; a cylinder is about ₹900 and 42 kg of CO₂." });
   }
 
   return cuts.filter((c) => c.kgPerYear > 0).sort((a, b) => b.kgPerYear - a.kgPerYear);

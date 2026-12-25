@@ -254,14 +254,14 @@ export async function readOdometerPhoto(vehicle: VehicleKind, dataUrl: string): 
 }
 
 const suggestionSchema = z.object({
-  summary: z.string().describe("Two short sentences in simple English: where this home's carbon comes from and the single best next step."),
+  summary: z.string().describe("One short sentence, at most 16 words: the single best next step for this home."),
   tips: z
     .array(
       z.object({
-        title: z.string().describe("A short action, at most 8 words."),
-        why: z.string().describe("One or two sentences for this home, using its own figures."),
+        title: z.string().describe("A short action, at most 6 words."),
+        why: z.string().describe("At most 14 words: why it suits this home, using its own figures."),
         cutId: z.string().describe("The id of the cut from the list this tip is based on, or empty if it is a no-cost habit not in the list."),
-        firstStep: z.string().describe("What to do this week, in one sentence."),
+        firstStep: z.string().describe("What to do this week, at most 10 words."),
       }),
     )
     .describe("3 to 5 tips, biggest carbon cut first."),
@@ -279,7 +279,8 @@ export async function suggestFor(facts: Record<string, unknown>): Promise<AiSugg
     what: "suggestions",
     schema: suggestionSchema,
     system:
-      "You are the LiFE-OS energy coach for homes in Tamil Nadu and Andhra Pradesh. Write for an ordinary family, in plain, friendly English with short sentences. " +
+      "You are the LiFE-OS energy coach for homes in Tamil Nadu and Andhra Pradesh. Write for an ordinary family, in plain, friendly English. " +
+      "Be brief: people scan this on a phone, so every field is a short phrase, never a paragraph. " +
       "Use only the facts and numbers given to you: never invent kg, kWh, rupee or subsidy figures, and never promise a saving the facts do not show. " +
       "Prefer changes that cut the most CO₂ for this home, and mention cost and payback where the facts give them. If the bill is inside the free units, say solar will not lower the bill much yet.",
     text: `Facts about this home, as JSON:\n${JSON.stringify(facts)}`,

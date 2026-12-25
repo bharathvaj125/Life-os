@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Leaf, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
+import { KeyPoints } from "@/components/ui/key-points";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 import type { BillRow } from "@/lib/calculations/bill-history";
 import { BillChangeLine } from "./saved-bills";
@@ -141,9 +142,14 @@ export function OfficialBill() {
 
   return (
     <div className="official-bill">
-      <p className="muted" style={{ marginTop: 0 }}>
-        Get your bill <strong>straight from TNPDCL</strong>. Nothing is typed in, so it is the strongest proof.
-      </p>
+      <KeyPoints
+        className="card-points"
+        items={[
+          { icon: <Landmark size={14} aria-hidden="true" />, text: <>Straight from <b>TNPDCL</b></> },
+          { text: <b>Nothing typed</b> },
+          { text: "Strongest proof", tone: "sun" },
+        ]}
+      />
 
       {inApp ? (
         <Button type="button" className="button-surya" disabled={pending} onClick={() => window.LifeOsAndroid?.openTnpdcl()}>
@@ -153,9 +159,9 @@ export function OfficialBill() {
         <>
           <ol className="official-steps">
             <li>
-              Open <a href={TNPDCL_QUICKPAY_URL} target="_blank" rel="noopener noreferrer">TNPDCL Quickpay <ExternalLink size={12} aria-hidden="true" /></a>, enter your service connection number and the CAPTCHA, and download the bill PDF.
+              Open <a href={TNPDCL_QUICKPAY_URL} target="_blank" rel="noopener noreferrer">TNPDCL Quick Pay <ExternalLink size={12} aria-hidden="true" /></a> and download the bill PDF.
             </li>
-            <li>Upload that PDF here, as it is. Do not open it in an editor or print it again.</li>
+            <li>Upload it here <strong>as it is</strong> (not edited or re-printed).</li>
           </ol>
           <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f, "file-upload"); }} />
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -163,7 +169,7 @@ export function OfficialBill() {
               <FileUp size={17} aria-hidden="true" /> {pending ? "Checking your bill…" : "Upload the TNPDCL bill PDF"}
             </Button>
             <span className="muted" style={{ fontSize: "12.5px", display: "inline-flex", gap: "6px", alignItems: "center" }}>
-              <Smartphone size={14} aria-hidden="true" /> In the LiFE-OS Android app this happens in one step, without leaving the app.
+              <Smartphone size={14} aria-hidden="true" /> One tap in the Android app
             </span>
           </div>
         </>
@@ -252,7 +258,7 @@ function TnpdclServices({ inApp }: { inApp: boolean }) {
         ))}
       </ul>
       <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-        These are TNPDCL&apos;s official pages. LiFE-OS only reads the bill PDF, never your payment details.
+        Official TNPDCL pages · LiFE-OS never sees payment details
       </p>
     </div>
   );

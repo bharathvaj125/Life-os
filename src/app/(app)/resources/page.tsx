@@ -108,7 +108,7 @@ export default async function ResourcesPage() {
         {RESOURCES.map((r) => (
           <Card key={r.url} title={r.title} icon={<FileText size={18} className="card-icon" style={{ margin: 0 }} />}>
             <p style={{ fontSize: "14px", minHeight: "44px" }}>{r.description}</p>
-            <div style={{ marginTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ marginTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
               <a
                 className="text-link"
                 href={r.url}

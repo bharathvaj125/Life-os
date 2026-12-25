@@ -83,9 +83,9 @@ export function GuidedTour() {
           cursor: "pointer",
           padding: "5px 12px",
           fontWeight: 650,
-          display: "inline-flex",
           alignItems: "center",
           gap: "5px",
+          whiteSpace: "nowrap",
         }}
         title="Open interactive walkthrough of LiFE-OS features"
       >
@@ -192,7 +192,7 @@ export function GuidedTour() {
               💡 {step.actionHint}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
               {/* Progress Dots */}
               <div style={{ display: "flex", gap: "6px" }}>
                 {STEPS.map((_, i) => (

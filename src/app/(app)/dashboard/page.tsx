@@ -272,7 +272,7 @@ export default async function DashboardPage() {
 
       <div className="split">
         <Card title="Monthly Footprint Trend" className="card-accent-green">
-          <div style={{ marginBottom: "14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ marginBottom: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
             <span style={{ fontSize: "13px", color: "var(--muted-text)" }}>
               Measured in kg CO₂e (Electricity, Travel & LPG)
             </span>
@@ -313,7 +313,7 @@ export default async function DashboardPage() {
           </p>
         </div>
         <NudgeList nudges={nudges.slice(0, 3)} />
-        <div style={{ marginTop: "16px", borderTop: "1px solid var(--sand-200)", paddingTop: "14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ marginTop: "16px", borderTop: "1px solid var(--sand-200)", paddingTop: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <span style={{ fontSize: "13px", color: "var(--muted-light)" }}>
             Showing top {Math.min(3, nudges.length)} of {nudges.length} suggestions
           </span>

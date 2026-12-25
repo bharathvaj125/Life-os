@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { LeaderRow } from "@/services/community";
-import { DISTRICT_LIST, regionLabel } from "@/lib/calculations/aggregate";
+import { DISTRICT_LIST, regionLabel, stateOfPrefix } from "@/lib/calculations/aggregate";
 import { num } from "@/lib/format";
 import { TermHelp } from "@/components/ui/term-help";
 import { ArrowDownRight, ArrowUpRight, BadgeCheck, Crown, Leaf, MapPin, Medal, Search, ShieldCheck, Swords, Trophy, Users } from "lucide-react";
@@ -19,7 +19,7 @@ interface LeaderboardViewProps {
   userRegion: string;
 }
 
-type Scope = "all" | "local" | string; // prefix string
+type Scope = "all" | "local" | "state-TN" | "state-AP" | string; // or a PIN prefix
 type Tier = "all" | "smart_meter" | "bill_verified" | "self_reported";
 
 const medalColors: Record<number, string> = {
@@ -139,7 +139,9 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
       .filter((r) => {
         // Scope filter
         if (scope === "local" && r.pincodePrefix !== userPrefix) return false;
-        if (scope !== "all" && scope !== "local" && r.pincodePrefix !== scope) return false;
+        if (scope === "state-TN" || scope === "state-AP") {
+          if (stateOfPrefix(r.pincodePrefix) !== scope.slice(6)) return false;
+        } else if (scope !== "all" && scope !== "local" && r.pincodePrefix !== scope) return false;
 
         // Tier filter
         if (tier !== "all" && r.verificationTier !== tier) return false;
@@ -156,7 +158,11 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
 
   const currentLabel =
     scope === "all"
+      ? "Tamil Nadu and Andhra Pradesh"
+      : scope === "state-TN"
       ? "Across Tamil Nadu"
+      : scope === "state-AP"
+      ? "Across Andhra Pradesh"
       : scope === "local"
       ? `My Area (${userRegion} · ${userPrefix}xxx)`
       : `${regionLabel(scope)} District (${scope}xxx)`;
@@ -206,9 +212,18 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
             }}
           >
             <option value="local">📍 My Area ({userRegion})</option>
-            <option value="all">🌐 All Tamil Nadu (statewide)</option>
+            <option value="all">🌐 Everyone (Tamil Nadu and Andhra Pradesh)</option>
+            <option value="state-TN">Tamil Nadu</option>
+            <option value="state-AP">Andhra Pradesh</option>
             <optgroup label="Tamil Nadu districts">
-              {DISTRICT_LIST.map((d) => (
+              {DISTRICT_LIST.filter((d) => d.state === "TN").map((d) => (
+                <option key={d.prefix} value={d.prefix}>
+                  {d.name} ({d.prefix}xxx)
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Andhra Pradesh districts">
+              {DISTRICT_LIST.filter((d) => d.state === "AP").map((d) => (
                 <option key={d.prefix} value={d.prefix}>
                   {d.name} ({d.prefix}xxx)
                 </option>
@@ -252,7 +267,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
               borderColor: tier === "bill_verified" ? "var(--surya-600)" : "var(--sand-200)",
             }}
           >
-            🟡 Bill-scanned
+            🟡 Bill-checked
           </button>
 
           <button
@@ -377,7 +392,7 @@ export function LeaderboardView({ allRows, roundEnds, districts, userPrefix, use
                         </span>
                       ) : r.verificationTier === "bill_verified" ? (
                         <span className="chip" style={{ background: "var(--surya-50)", color: "var(--surya-700)", borderColor: "var(--surya-100)", fontSize: "11px" }}>
-                          🟡 Bill-scanned
+                          🟡 Bill-checked
                         </span>
                       ) : (
                         <span className="chip" style={{ background: "var(--sand-50)", color: "var(--muted-text)", borderColor: "var(--sand-200)", fontSize: "11px" }}>

@@ -19,6 +19,14 @@ const REGIONS: { prefix: string; pincode: string }[] = [
   { prefix: "641", pincode: "641018" },
   { prefix: "625", pincode: "625020" },
 ];
+/** Andhra Pradesh sample homes (Tirupati, Vijayawada, Visakhapatnam), added after the Tamil Nadu ones so those stay the same. */
+const AP_NAMES = ["Sai Kiran", "Lavanya", "Venkatesh", "Sirisha", "Naveen", "Bhavani", "Ravi Teja", "Keerthi", "Srinivas", "Mounika", "Chaitanya", "Pavani", "Anil", "Sravya", "Manohar"];
+const AP_REGIONS: { prefix: string; pincode: string }[] = [
+  { prefix: "517", pincode: "517501" },
+  { prefix: "520", pincode: "520010" },
+  { prefix: "530", pincode: "530017" },
+];
+const AP_PER_REGION = 5;
 
 /**
  * Demo households make the community and admin views meaningful on a fresh install.
@@ -41,37 +49,41 @@ export function buildSeed(now: Date): StoreData {
   const completions: Completion[] = [];
   const memberships: Membership[] = [];
 
-  REGIONS.forEach(({ prefix, pincode }, ri) => {
-    for (let i = 0; i < 6; i++) {
-      const id = `demo-${prefix}-${i + 1}`;
-      const size = 2 + Math.floor(rand() * 4);
-      // Sample households show what the trust tiers look like. No sample is marked smart-meter: that tier is not built yet.
-      const tier: User["verificationTier"] = i < 3 ? "bill_verified" : "self_reported";
-      users.push({ id, role: "citizen", displayName: `${NAMES[ri * 6 + i]} (demo)`, pincode, householdSize: size, leaderboardOptIn: true, isDemo: true, verificationTier: tier, createdAt });
-
-      const base = 90 + size * 45 + rand() * 80;
-      for (let m = 2; m >= 0; m--) {
-        const kwh = Math.round(base * (1 + (rand() - 0.5) * 0.18 - (2 - m) * -0.01));
-        const input = { electricityKwh: kwh, billAmountInr: Math.round(kwh * (4.5 + rand() * 2)), lpgCylinders: rand() > 0.5 ? 1 : 0.5, carKm: Math.round(rand() * 300), bikeKm: Math.round(rand() * 250), publicKm: Math.round(rand() * 150) };
-        snapshots.push({ ...input, ...calculateFootprint(input), id: `${id}-${m}`, userId: id, period: shiftPeriod(period, -m), createdAt });
-      }
-
-      const seen = new Set<string>();
-      // About eight weeks of actions, so the weekly Green Rating rounds have a history to show.
-      const count = 16 + Math.floor(rand() * 22);
-      for (let n = 0; n < count; n++) {
-        // Mostly everyday habits; now and then a big one-off that a photo would prove.
-        const task = rand() < 0.04 ? PHOTO_TASKS[Math.floor(rand() * PHOTO_TASKS.length)] : HABIT_TASKS[Math.floor(rand() * HABIT_TASKS.length)];
-        const date = addDays(today, -Math.floor(rand() * 56));
-        const key = dedupeKeyFor(task, date);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        completions.push({ id: `${id}-c${n}`, userId: id, taskId: task.id, dedupeKey: key, completedOn: date, points: task.points, impactKg: impactKgOf(task), createdAt });
-      }
-
-      memberships.push({ challengeId: "tn-peak-pledge", userId: id, joinedAt: createdAt });
-      memberships.push({ challengeId: ri === 0 ? "cool-24-chennai" : ri === 1 ? "kovai-150kg" : "tn-peak-pledge", userId: id, joinedAt: createdAt });
+  const addHome = (prefix: string, pincode: string, i: number, name: string, challenges: string[]) => {
+    const id = `demo-${prefix}-${i + 1}`;
+    const size = 2 + Math.floor(rand() * 4);
+    // Sample households show what the trust tiers look like. No sample is marked smart-meter: that tier is not built yet.
+    const tier: User["verificationTier"] = i < 3 ? "bill_verified" : "self_reported";
+    users.push({ id, role: "citizen", displayName: `${name} (demo)`, pincode, householdSize: size, leaderboardOptIn: true, isDemo: true, verificationTier: tier, createdAt });
+    const base = 90 + size * 45 + rand() * 80;
+    for (let m = 2; m >= 0; m--) {
+      const kwh = Math.round(base * (1 + (rand() - 0.5) * 0.18 - (2 - m) * -0.01));
+      const input = { electricityKwh: kwh, billAmountInr: Math.round(kwh * (4.5 + rand() * 2)), lpgCylinders: rand() > 0.5 ? 1 : 0.5, carKm: Math.round(rand() * 300), bikeKm: Math.round(rand() * 250), publicKm: Math.round(rand() * 150) };
+      snapshots.push({ ...input, ...calculateFootprint(input), id: `${id}-${m}`, userId: id, period: shiftPeriod(period, -m), createdAt });
     }
+
+    const seen = new Set<string>();
+    // About eight weeks of actions, so the weekly Green Rating rounds have a history to show.
+    const count = 16 + Math.floor(rand() * 22);
+    for (let n = 0; n < count; n++) {
+      // Mostly everyday habits; now and then a big one-off that a photo would prove.
+      const task = rand() < 0.04 ? PHOTO_TASKS[Math.floor(rand() * PHOTO_TASKS.length)] : HABIT_TASKS[Math.floor(rand() * HABIT_TASKS.length)];
+      const date = addDays(today, -Math.floor(rand() * 56));
+      const key = dedupeKeyFor(task, date);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      completions.push({ id: `${id}-c${n}`, userId: id, taskId: task.id, dedupeKey: key, completedOn: date, points: task.points, impactKg: impactKgOf(task), createdAt });
+    }
+
+    for (const challengeId of challenges) memberships.push({ challengeId, userId: id, joinedAt: createdAt });
+  };
+
+  REGIONS.forEach(({ prefix, pincode }, ri) => {
+    for (let i = 0; i < 6; i++) addHome(prefix, pincode, i, NAMES[ri * 6 + i], ["tn-peak-pledge", ri === 0 ? "cool-24-chennai" : ri === 1 ? "kovai-150kg" : "tn-peak-pledge"]);
+  });
+  // Andhra Pradesh homes join no challenge: the ones on offer are for Tamil Nadu.
+  AP_REGIONS.forEach(({ prefix, pincode }, ri) => {
+    for (let i = 0; i < AP_PER_REGION; i++) addHome(prefix, pincode, i, AP_NAMES[ri * AP_PER_REGION + i], []);
   });
 
   return { goals: [], users, snapshots, completions, challenges, memberships: memberships.filter((m, i, all) => all.findIndex((x) => x.challengeId === m.challengeId && x.userId === m.userId) === i), vendors: [...buildPublicDirectory(createdAt), ...buildSampleVendors(createdAt)], credentials: [], billProofs: [], taskProofs: [], quoteRequests: [], quoteMessages: [], odometerReadings: [], rewardCards: [], colleges: [], campusMembers: [], campusEvents: [], campusLogs: [] };

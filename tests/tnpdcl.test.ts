@@ -135,7 +135,9 @@ describe("PDF file checks", () => {
     expect(checkPdfIntegrity(facts(), { provenance: "app-download", now: NOW }).fresh).toBe(true);
     expect(checkPdfIntegrity(facts(), { provenance: "file-upload", now: later }).checks.find((c) => c.id === "fresh")).toBeUndefined();
     expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-20", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(true);
-    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-18", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(false);
+    // An older bill downloaded again today is fine; a bill dated after its own file is not.
+    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-11-18", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(true);
+    expect(checkPdfIntegrity(facts(), { provenance: "file-upload", generatedOn: "2026-12-24", now: NOW }).checks.find((c) => c.id === "made-on")?.ok).toBe(false);
   });
 
   it("reads a PDF date without a time zone as India time", () => {

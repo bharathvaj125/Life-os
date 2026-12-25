@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { preconnect } from "react-dom";
 import type { Coords, DoneCallback, GridLayer, GridLayerOptions, LatLng, LatLngExpression, Map as LMap, Marker, Polygon } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Crosshair, LocateFixed, Ruler, Search, Square, Undo2, Trash2 } from "lucide-react";
+import { Crosshair, LocateFixed, Ruler, Search, Undo2, Trash2 } from "lucide-react";
 import { findPlace, polygonAreaM2 } from "@/lib/maps/geo";
 
 const SQFT_PER_M2 = 10.7639;
@@ -61,8 +61,7 @@ function satelliteLayer(L: typeof import("leaflet")): GridLayer {
 }
 
 /**
- * Measure a roof on satellite imagery. Two ways in: drop a box and drag its four dots onto the roof corners (the
- * easy way for a plain rectangular roof), or tap the corners one by one and tap the first dot to finish. A small dot
+ * Measure a roof on satellite imagery: tap the corners one by one and tap the first dot to finish. A small dot
  * on each edge adds a corner there when it is dragged or tapped. On a phone the finger hides the spot, so a cross
  * marks the middle of the map and "Corner at the cross" drops a corner exactly there.
  *
@@ -78,13 +77,11 @@ interface Props {
   onPin?: (pincode: string) => void;
 }
 
-type Step = { kind: "add"; mk: Marker } | { kind: "close" } | { kind: "box" };
+type Step = { kind: "add"; mk: Marker } | { kind: "close" };
 /** Zoom at which a house roof fills a good part of the map. */
 const ROOF_ZOOM = 19;
 /** Below this zoom a house is only a few pixels, so taps zoom in instead of placing corners. */
 const MIN_DRAW_ZOOM = 17;
-/** Side of the starting box: about a usual Tamil Nadu house roof (12 m x 12 m). */
-const BOX_SIDE_M = 12;
 /** Bigger than almost any house roof: a sign the corners are off or the map is zoomed out. */
 const LARGE_ROOF_M2 = 1500;
 
@@ -230,7 +227,7 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
           // Zoomed out, a tap means "show me this place", not a roof corner: a corner there would cover a whole town.
           if (m.getZoom() < MIN_DRAW_ZOOM) {
             m.setView(ev.latlng, ROOF_ZOOM);
-            setNote("Zoomed in there. Find your roof, then tap its corners or press Start with a box.");
+            setNote("Zoomed in there. Find your roof, then tap its corners one by one.");
             return;
           }
           const c = addCorner(ev.latlng);
@@ -274,7 +271,6 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
     const step = history.current.pop();
     if (!step) return;
     if (step.kind === "close") setClosedBoth(false);
-    else if (step.kind === "box") removeAll();
     else {
       step.mk.remove();
       corners.current = corners.current.filter((c) => c !== step.mk);
@@ -287,26 +283,6 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
     removeAll();
     refresh();
     setNote(null);
-  }
-
-  /** Drops a square on the middle of the map, ready to be dragged onto the roof corners. */
-  function startBox() {
-    const L = lib.current;
-    const m = map.current;
-    if (!L || !m) return;
-    removeAll();
-    const c = m.getCenter();
-    // A box the size of a usual house roof, zoomed so its dots sit far enough apart to grab.
-    const dLat = BOX_SIDE_M / 2 / 111320;
-    const dLng = dLat / Math.cos((c.lat * Math.PI) / 180);
-    let z = Math.max(m.getZoom(), ROOF_ZOOM);
-    while (z < 20 && m.project([c.lat + dLat, c.lng], z).distanceTo(m.project([c.lat - dLat, c.lng], z)) < 90) z++;
-    m.setView(c, z, { animate: false });
-    for (const [a, b] of [[1, -1], [1, 1], [-1, 1], [-1, -1]]) addCorner(L.latLng(c.lat + a * dLat, c.lng + b * dLng));
-    setClosedBoth(true);
-    history.current = [{ kind: "box" }];
-    refresh();
-    setNote("Drag the 4 dots onto your roof corners. Roof has more sides? Drag a small edge dot.");
   }
 
   function cornerAtCross() {
@@ -343,7 +319,7 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         map.current?.setView([pos.coords.latitude, pos.coords.longitude], ROOF_ZOOM);
-        setNote("This is where you are. Now press Start with a box.");
+        setNote("This is where you are. Now tap your roof corners one by one.");
       },
       () => setNote("Location was not shared. Search by PIN code instead."),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
@@ -360,8 +336,8 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
         <h3><Ruler size={18} aria-hidden="true" /> Measure your roof</h3>
         <ol className="roof-steps">
           <li>Find your house</li>
-          <li>Press <b>Start with a box</b></li>
-          <li>Drag the dots to the roof corners</li>
+          <li>Tap each roof corner</li>
+          <li>Tap the first dot to finish</li>
         </ol>
       </div>
       <form onSubmit={search} className="roof-search">
@@ -370,12 +346,11 @@ export function RoofMeasure({ centre, pincode, onUse, onPin }: Props) {
         <button type="button" className="button button-outline" onClick={locate}><LocateFixed size={15} aria-hidden="true" /> My location</button>
       </form>
       {/* Always shown, so the map never jumps when the hint changes. */}
-      <p className="roof-note" role="status">{note ?? (closed ? "Drag any dot to fit the roof edge." : "Tap the roof corners one by one, or press Start with a box.")}</p>
+      <p className="roof-note" role="status">{note ?? (closed ? "Drag any dot to fit the roof edge." : "Tap the roof corners one by one. Tap the first dot (the ring) to finish.")}</p>
       <div className={`roof-map-wrap${closed ? " is-closed" : ""}`}>
         <div ref={el} className="map-frame roof-map" role="region" aria-label="Satellite map for measuring your roof" />
         {!closed ? <span className="roof-cross" aria-hidden="true" /> : null}
         <div className="roof-map-tools">
-          <button type="button" className="button button-surya" onClick={startBox}><Square size={15} aria-hidden="true" /> {count ? "New box" : "Start with a box"}</button>
           {!closed ? <button type="button" className="button button-outline roof-cross-btn" onClick={cornerAtCross}><Crosshair size={15} aria-hidden="true" /> Corner at the cross</button> : null}
         </div>
       </div>

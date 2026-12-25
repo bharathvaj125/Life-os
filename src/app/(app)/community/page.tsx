@@ -22,7 +22,7 @@ export default async function CommunityPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <p className="eyebrow">Community & leaderboards</p>
-          <h1>Community Action Across Tamil Nadu</h1>
+          <h1>{view.userState === "AP" ? "Community Action Across Andhra Pradesh" : "Community Action Across Tamil Nadu"}</h1>
           <p className="intro" style={{ marginBottom: "16px" }}>
             Small home habits, added up across your district.
           </p>

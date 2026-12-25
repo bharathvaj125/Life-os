@@ -1,4 +1,4 @@
-import type { Completion, Equipment, Snapshot, User, Vendor } from "@/types";
+import type { BillProof, Completion, Equipment, Snapshot, User, Vendor } from "@/types";
 import { EMPTY_EQUIPMENT } from "@/features/equipment/catalog";
 import { getTask } from "@/features/gamification/tasks";
 import { calculateFootprint } from "@/lib/calculations/footprint";
@@ -18,6 +18,8 @@ interface Spec {
   /** [task id, days ago]. Only tasks that apply to the home. */
   done?: [string, number][];
   challenges?: string[];
+  /** An Andhra Pradesh home: its latest month comes from its DISCOM's page, like a real one sent from the app. */
+  discom?: { issuer: "APSPDCL" | "APCPDCL" | "APEPDCL"; serviceLast4: string; reading: number };
 }
 
 const SPECS: Record<DemoKey, Spec> = {
@@ -43,6 +45,17 @@ const SPECS: Record<DemoKey, Spec> = {
     done: [["led-swap", 6], ["solar-selfuse", 0], ["pump-midday", 0], ["standby-off", 1], ["solar-selfuse", 1], ["ev-night-charge", 2], ["pump-midday", 2], ["solar-selfuse", 3]],
     challenges: ["tn-peak-pledge", "kovai-150kg"],
   },
+  andhra: {
+    user: {
+      role: "citizen", displayName: "Harika Reddy (demo)", pincode: "517501", householdSize: 4, homeType: "independent", ownership: "owner", roofAccess: "own",
+      equipment: equip({ acCount: 1, geyser: true, washingMachine: true, waterPump: true, lpg: true, petrolTwoWheeler: true }),
+    },
+    kwh: [264, 247, 229],
+    rate: 5.6,
+    extras: { lpgCylinders: 0.67, carKm: 0, bikeKm: 210, publicKm: 0 },
+    done: [["ac-setpoint", 0], ["standby-off", 1], ["pump-midday", 2], ["geyser-short", 3], ["peak-shift", 5], ["standby-off", 8], ["ac-setpoint", 10], ["pump-midday", 15], ["pressure-cook", 17], ["standby-off", 22]],
+    discom: { issuer: "APSPDCL", serviceLast4: "0517", reading: 18642 },
+  },
   installer: {
     user: { role: "installer", displayName: "Sunrise Solar Works (demo)", pincode: "625020", householdSize: 1 },
   },
@@ -57,6 +70,7 @@ export interface DemoBundle {
   completions: Completion[];
   challengeIds: string[];
   vendor?: Vendor;
+  billProofs: BillProof[];
 }
 
 /** Builds the account and the history that makes its screens look lived in. Deterministic, so every deploy matches. */
@@ -95,9 +109,24 @@ export function buildDemoAccount(key: DemoKey, now: Date): DemoBundle {
     if (bonus) completions.push({ id: `${id}-bill-${snapshots[i].period}`, userId: id, taskId: "bill-savings", dedupeKey: bonus.dedupeKey, completedOn: today, points: bonus.points, impactKg: bonus.impactKg, createdAt });
   }
 
+  // A smart-meter reading for the latest month, as the app saves it after "Send this page" on the DISCOM's site.
+  const billProofs: BillProof[] = [];
+  const last = snapshots[snapshots.length - 1];
+  if (spec.discom && last) {
+    const [y, m] = last.period.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    billProofs.push({
+      id: `${id}-discom-${last.period}`, userId: id, period: last.period, consumerHash: `demo-${key}-connection`, consumerLast4: spec.discom.serviceLast4,
+      previousReading: spec.discom.reading - last.electricityKwh, currentReading: spec.discom.reading, multiplier: 1, units: last.electricityKwh, amountInr: last.billAmountInr,
+      source: "discom",
+      details: { issuer: spec.discom.issuer, invoiceNo: "", billingCycle: "monthly", periodFrom: `${last.period}-01`, periodTo: `${last.period}-${String(lastDay).padStart(2, "0")}`, days: lastDay, monthlyKwh: last.electricityKwh, estimated: false, meterStatus: "Smart meter", provenance: "app-download", docSha256: "" },
+      createdAt,
+    });
+  }
+
   let vendor: Vendor | undefined;
   if (key === "installer") {
     vendor = { id: "demo-vendor-sunrise", name: "Sunrise Solar Works (demo)", city: "Madurai", pincode: "625020", services: ["rooftop-solar", "solar-water-heater", "efficient-appliances", "energy-audit"], status: "approved", isSample: true, ownerUserId: id, createdAt };
   }
-  return { user, snapshots, completions, challengeIds: spec.challenges ?? [], vendor };
+  return { user, snapshots, completions, challengeIds: spec.challenges ?? [], vendor, billProofs };
 }

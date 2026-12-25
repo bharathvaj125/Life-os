@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "@/types";
 import { challengeProgress } from "@/lib/calculations/gamification";
-import { regionLabel, regionOf } from "@/lib/calculations/aggregate";
+import { regionLabel, regionOf, stateOfPrefix } from "@/lib/calculations/aggregate";
 import { istDate } from "@/lib/dates";
 import { getRepository } from "@/lib/store";
 import { ApiError } from "@/lib/api";
@@ -60,7 +60,8 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
   const joined = new Set(memberships.filter((m) => m.userId === user.id).map((m) => m.challengeId));
 
   const visible = challenges
-    .filter((c) => c.endsOn >= today && (c.regionPrefix === null || c.regionPrefix === prefix))
+    // A state-wide challenge for Tamil Nadu is not shown to a home in Andhra Pradesh.
+    .filter((c) => c.endsOn >= today && (c.regionPrefix === null ? !(stateOfPrefix(prefix) === "AP" && /tamil nadu/i.test(c.region)) : c.regionPrefix === prefix))
     .map((c) => ({ ...c, progress: challengeProgress(c, memberships, completions), joined: joined.has(c.id) }));
 
   const byUser = new Map<string, { taskId: string; points: number }[]>();
@@ -133,6 +134,7 @@ export async function getCommunityView(user: User, now: Date = new Date()) {
     districts,
     challenges: visible,
     userPrefix: prefix,
+    userState: stateOfPrefix(prefix),
     userRegion: regionLabel(prefix),
     local: { label: regionLabel(prefix), rows: trim(localRows) },
     statewide: { rows: trim(statewideRows) },

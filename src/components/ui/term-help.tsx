@@ -55,7 +55,7 @@ const GLOSSARY: Record<string, { title: string; explanation: string; practicalTi
     practicalTip: "Not available yet. Nobody holds this tier today.",
   },
   bill_verified: {
-    title: "Bill-scanned tier",
+    title: "Bill-checked tier",
     explanation: "The citizen scanned their electricity bill: the meter readings add up to the billed units and the same bill cannot be used by two accounts.",
     practicalTip: "This proves the bill is consistent, not that it is genuine. Confirming with the DISCOM is the next step.",
   },

@@ -48,13 +48,37 @@ export const TN_PLACES: Record<string, Place & { district: string }> = {
   "643": { district: "The Nilgiris", city: "Udhagamandalam", latitude: 11.41, longitude: 76.7 },
 };
 
+/**
+ * Andhra Pradesh PIN prefixes (India Post's Andhra Pradesh circle, 515-535) with the main town of each, so a home in
+ * Andhra Pradesh gets its own town's weather, sunshine and map spot instead of Chennai's. Approximate town centres.
+ */
+export const AP_PLACES: Record<string, Place & { district: string }> = {
+  "515": { district: "Anantapur / Sri Sathya Sai", city: "Anantapur", latitude: 14.68, longitude: 77.6 },
+  "516": { district: "YSR Kadapa", city: "Kadapa", latitude: 14.47, longitude: 78.82 },
+  "517": { district: "Chittoor / Tirupati", city: "Tirupati", latitude: 13.63, longitude: 79.42 },
+  "518": { district: "Kurnool / Nandyal", city: "Kurnool", latitude: 15.83, longitude: 78.04 },
+  "520": { district: "NTR (Vijayawada)", city: "Vijayawada", latitude: 16.51, longitude: 80.65 },
+  "521": { district: "Krishna", city: "Machilipatnam", latitude: 16.19, longitude: 81.14 },
+  "522": { district: "Guntur / Palnadu / Bapatla", city: "Guntur", latitude: 16.31, longitude: 80.44 },
+  "523": { district: "Prakasam", city: "Ongole", latitude: 15.5, longitude: 80.05 },
+  "524": { district: "Nellore", city: "Nellore", latitude: 14.44, longitude: 79.99 },
+  "530": { district: "Visakhapatnam", city: "Visakhapatnam", latitude: 17.69, longitude: 83.22 },
+  "531": { district: "Anakapalli", city: "Anakapalli", latitude: 17.69, longitude: 83.0 },
+  "532": { district: "Srikakulam", city: "Srikakulam", latitude: 18.3, longitude: 83.9 },
+  "533": { district: "East Godavari / Kakinada", city: "Kakinada", latitude: 16.99, longitude: 82.25 },
+  "534": { district: "West Godavari / Eluru", city: "Eluru", latitude: 16.71, longitude: 81.1 },
+  "535": { district: "Vizianagaram", city: "Vizianagaram", latitude: 18.11, longitude: 83.4 },
+};
+
 /** Where the app starts when it knows nothing about the household: Chennai. */
 export const DEFAULT_PLACE: Place = { city: "Chennai", latitude: 13.08, longitude: 80.27 };
 
-/** Null for PIN codes outside Tamil Nadu, where the app has no town location. */
+/** Null for PIN codes outside Tamil Nadu and Andhra Pradesh, where the app has no town location. */
 export function placeForPincode(pincode: string): Place | null {
-  const p = TN_PLACES[pincode.trim().slice(0, 3)];
+  const prefix = pincode.trim().slice(0, 3);
+  const p = TN_PLACES[prefix] ?? AP_PLACES[prefix];
   return p ? { city: p.city, latitude: p.latitude, longitude: p.longitude } : null;
 }
 
 export const isTamilNaduPin = (pincode: string) => Boolean(TN_PLACES[pincode.trim().slice(0, 3)]);
+export const isAndhraPin = (pincode: string) => Boolean(AP_PLACES[pincode.trim().slice(0, 3)]);

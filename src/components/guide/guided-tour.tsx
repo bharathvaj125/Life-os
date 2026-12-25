@@ -54,7 +54,7 @@ const STEPS: Step[] = [
     badge: "Gamification & Trust",
     icon: Trophy,
     description:
-      "Join local ward and district challenges. Leaderboards show how each result is backed: Bill-scanned (the bill's readings add up) or Self-reported. Smart-meter confirmation is planned.",
+      "Join local ward and district challenges. Leaderboards show how each result is backed: Bill-checked (the bill's readings add up) or Self-reported. Smart-meter confirmation is planned.",
     actionHint: "Strict privacy: only your opt-in display name and points appear—never your bills.",
     targetHref: "/community",
   },

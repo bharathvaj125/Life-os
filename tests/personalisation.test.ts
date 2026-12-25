@@ -101,7 +101,7 @@ describe("equipment summary", () => {
 describe("demo accounts", () => {
   const now = new Date("2026-11-13T06:00:00.000Z");
   it("has one for each role, labelled as a demo", () => {
-    expect(DEMO_ACCOUNTS.map((a) => a.role).sort()).toEqual(["admin", "citizen", "citizen", "installer"]);
+    expect(DEMO_ACCOUNTS.map((a) => a.role).sort()).toEqual(["admin", "citizen", "citizen", "citizen", "installer"]);
     for (const a of DEMO_ACCOUNTS) {
       const b = buildDemoAccount(a.key, now);
       expect(b.user.isDemo).toBe(true);
@@ -110,7 +110,7 @@ describe("demo accounts", () => {
     }
   });
   it("gives households three consecutive months and only tasks that apply to their equipment", () => {
-    for (const key of ["patel", "desai"] as const) {
+    for (const key of ["patel", "desai", "andhra"] as const) {
       const b = buildDemoAccount(key, now);
       expect(b.snapshots.map((s) => s.period)).toEqual(["2026-09", "2026-10", "2026-11"]);
       expect(b.completions.length).toBeGreaterThan(3);

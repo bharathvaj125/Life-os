@@ -1,15 +1,19 @@
 import type { Completion, Snapshot, User } from "@/types";
-import { TN_PLACES } from "@/lib/weather/places";
+import { AP_PLACES, TN_PLACES } from "@/lib/weather/places";
 
 /** Smallest group an administrator may see numbers for. Smaller groups are suppressed. */
 export const MIN_GROUP_SIZE = 5;
 
-// First three PIN digits to the Tamil Nadu district they belong to. Unknown prefixes fall back to the raw prefix.
-export const REGION_NAMES: Record<string, string> = Object.fromEntries(Object.entries(TN_PLACES).map(([prefix, p]) => [prefix, p.district]));
+// First three PIN digits to the district they belong to (Tamil Nadu and Andhra Pradesh). Unknown prefixes fall back to the raw prefix.
+export const REGION_NAMES: Record<string, string> = Object.fromEntries([...Object.entries(TN_PLACES), ...Object.entries(AP_PLACES)].map(([prefix, p]) => [prefix, p.district]));
+
+export type StateCode = "TN" | "AP";
+export const stateOfPrefix = (prefix: string): StateCode | null => (TN_PLACES[prefix] ? "TN" : AP_PLACES[prefix] ? "AP" : null);
 
 export const DISTRICT_LIST = Object.entries(REGION_NAMES).map(([prefix, name]) => ({
   prefix,
   name,
+  state: stateOfPrefix(prefix) as StateCode,
 }));
 
 export const regionOf = (pincode: string) => pincode.slice(0, 3);

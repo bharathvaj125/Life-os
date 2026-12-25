@@ -7,7 +7,7 @@ import { Field, FormError, Stat } from "@/components/ui/field";
 import type { SolarEstimate } from "@/lib/calculations/solar";
 import { solarYieldTodayKwh, type Weather } from "@/lib/calculations/weather";
 import { forecastUrl, parseForecast } from "@/lib/weather/open-meteo";
-import { isTamilNaduPin, placeForPincode } from "@/lib/weather/places";
+import { isAndhraPin, isTamilNaduPin, placeForPincode } from "@/lib/weather/places";
 import { callApi } from "@/lib/client-api";
 import { inr, inrRange, num, numRange } from "@/lib/format";
 import { ArrowRight, Leaf, MapPin, Sun } from "lucide-react";
@@ -174,7 +174,9 @@ export function SolarCalculator({ defaultMonthlyKwh, defaultTariff, defaultPinco
             placeholder="e.g. 600040"
             onChange={(e) => setPin(e.currentTarget.value.trim())}
             hint={
-              isPin(pin) && !isTamilNaduPin(pin)
+              isPin(pin) && isAndhraPin(pin)
+                ? `This PIN is in Andhra Pradesh: the estimate uses ${placeForPincode(pin)?.city ?? "your town"}'s sunshine and the national subsidy, with no Tamil Nadu top-up. Rupees use TN tariffs, so read them as a rough guide.`
+                : isPin(pin) && !isTamilNaduPin(pin)
                 ? "This PIN is outside Tamil Nadu, so the estimate uses Chennai's sunshine and no state top-up. Measure on the map for your own spot."
                 : spot
                   ? "Used for today's forecast. The yield comes from the roof you measured."

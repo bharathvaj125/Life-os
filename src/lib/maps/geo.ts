@@ -1,4 +1,4 @@
-import { placeForPincode } from "@/lib/weather/places";
+import { isAndhraPin, placeForPincode } from "@/lib/weather/places";
 import type { LatLon } from "./locate";
 
 const EARTH_M = 6_371_000;
@@ -40,7 +40,8 @@ const isPin = (q: string) => /^[1-9]\d{5}$/.test(q.trim());
 
 /**
  * Finds a PIN code or a place name. Uses OpenStreetMap's Nominatim from the browser (free, no key, light use
- * only), and falls back to the town centre we know for Tamil Nadu PIN prefixes, so a PIN always lands somewhere.
+ * only), and falls back to the town centre we know for Tamil Nadu and Andhra Pradesh PIN prefixes, so a PIN always
+ * lands somewhere. A map answer far from the PIN's own town (a wrong tag on the map) is not trusted.
  */
 const found = new Map<string, Place>();
 
@@ -55,23 +56,32 @@ export async function findPlace(query: string, signal?: AbortSignal): Promise<Pl
   return place;
 }
 
+/** Place names that mean the search is in Andhra Pradesh, not Tamil Nadu. */
+const ANDHRA = /andhra|tirupati|chittoor|vijayawada|visakhapatnam|vizag|guntur|nellore|kurnool|kadapa|anantapur|kakinada|rajahmundry|rajamahendravaram|eluru|ongole|srikakulam|vizianagaram|bhimavaram|machilipatnam/i;
+/** A map answer further than this from the PIN's own town is a wrong tag on the map, so the town is used instead. */
+const PIN_TRUST_KM = 80;
+
 async function lookUp(q: string, signal?: AbortSignal): Promise<Place | null> {
   const params = new URLSearchParams({ format: "json", limit: "1", countrycodes: "in" });
   if (isPin(q)) params.set("postalcode", q);
-  else params.set("q", /tamil\s*nadu|puducherry/i.test(q) ? q : `${q}, Tamil Nadu`);
+  else params.set("q", /tamil\s*nadu|puducherry|andhra/i.test(q) ? q : ANDHRA.test(q) ? `${q}, Andhra Pradesh` : `${q}, Tamil Nadu`);
+  const town = isPin(q) ? placeForPincode(q) : null;
   try {
     // A slow answer falls back to the town centre after 5 seconds instead of leaving the person waiting.
     const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { signal: signal ?? AbortSignal.timeout(5000), headers: { "accept-language": "en" } });
     if (res.ok) {
       const rows = (await res.json()) as { lat: string; lon: string; display_name: string }[];
-      if (rows[0]) return { position: [Number(rows[0].lat), Number(rows[0].lon)], label: rows[0].display_name.split(",").slice(0, 3).join(","), precision: "exact" };
+      const row = rows[0];
+      const position: LatLon | null = row ? [Number(row.lat), Number(row.lon)] : null;
+      if (row && position && (!town || distanceKm(position, [town.latitude, town.longitude]) <= PIN_TRUST_KM)) {
+        return { position, label: row.display_name.split(",").slice(0, 3).join(","), precision: "exact" };
+      }
     }
   } catch {
     // Fall through to the city centre.
   }
   if (isPin(q)) {
-    const place = placeForPincode(q);
-    if (place) return { position: [place.latitude, place.longitude], label: `${place.city} (PIN ${q})`, precision: "area" };
+    if (town) return { position: [town.latitude, town.longitude], label: `${town.city}${isAndhraPin(q) ? ", Andhra Pradesh" : ""} (PIN ${q})`, precision: "area" };
   }
   return null;
 }

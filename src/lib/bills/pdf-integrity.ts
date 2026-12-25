@@ -90,10 +90,12 @@ export function checkPdfIntegrity(facts: PdfFacts, opts: { provenance: Provenanc
   checks.push({ id: "unchanged", label: "Not modified after it was made", ok: unchanged, detail: !created ? "The file has no creation date." : unchanged ? undefined : "The modified date is different from the creation date." });
 
   if (opts.generatedOn) {
-    // TNPDCL can print the previous day's date on a bill made just after midnight, so one day either way is allowed.
-    const gap = created ? Math.abs(Date.parse(istDay(created)) - Date.parse(opts.generatedOn)) / 86400000 : Infinity;
-    const close = gap <= 1;
-    checks.push({ id: "made-on", label: "Bill text and file agree on the day it was made", ok: close, detail: close ? undefined : "The date printed in the bill and the file's own date are more than a day apart." });
+    // The date printed in the bill ("Total as on") is the day the bill was worked out. TNPDCL makes a new PDF of an
+    // older bill each time it is downloaded, so the file is often days or weeks newer than that date, which is fine.
+    // A file cannot be made before the date printed in it, so only that is refused (one day allowed for midnight).
+    const lead = created ? (Date.parse(opts.generatedOn) - Date.parse(istDay(created))) / 86400000 : Infinity;
+    const ok = lead <= 1;
+    checks.push({ id: "made-on", label: "Bill date is not after the file was made", ok, detail: ok ? undefined : "The bill has a date later than the day its file was made, which a real TNPDCL file cannot have." });
   }
 
   let ageMinutes: number | undefined;

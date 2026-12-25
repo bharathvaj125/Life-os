@@ -148,7 +148,7 @@ export const registerCitizenSchema = z.object({
 
 export const registerInstallerSchema = z.object({ email: emailField, password: passwordField, ...vendorFields }).refine((v) => v.phone || v.website, needsContact);
 
-export const demoLoginSchema = z.object({ key: z.enum(["patel", "desai", "installer", "admin"]) });
+export const demoLoginSchema = z.object({ key: z.enum(["patel", "desai", "andhra", "installer", "admin"]) });
 
 export const adminLoginSchema =z.object({ code: z.string().min(1, "Enter the access code").max(200) });
 

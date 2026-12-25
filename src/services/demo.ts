@@ -29,6 +29,8 @@ export async function ensureDemoAccount(key: DemoKey, now: Date = new Date()): P
     const known = new Set((await repo.listChallenges()).map((c) => c.id));
     for (const challengeId of bundle.challengeIds.filter((id) => known.has(id))) await repo.joinChallenge({ challengeId, userId: bundle.user.id, joinedAt: bundle.user.createdAt });
     if (bundle.vendor) await repo.addVendor(bundle.vendor);
+    // A database without the "discom" bill source yet still gets the account; only the DISCOM label is missing.
+    for (const p of bundle.billProofs) await repo.upsertBillProof(p).catch(() => undefined);
   } catch (e) {
     // Two visitors choosing the same demo at once: the other request created it first, so use that one.
     const created = await repo.getUser(demoUserId(key));

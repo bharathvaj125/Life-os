@@ -3395,3 +3395,22 @@ html[data-intro] .splash { display: grid; }
     gap: 16px 24px;
   }
 }
+
+/* ---------- First-time setup ---------- */
+.setup { max-width: 820px; margin: 0 auto; }
+.setup-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 18px; }
+.setup-steps a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--sand-200); color: var(--muted-text); font-size: 13px; font-weight: 700; text-decoration: none; }
+.setup-steps span { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sand-200); font-size: 11px; }
+.setup-steps li.done a { color: var(--forest-700, #2f7d32); border-color: var(--forest-100, #cfe8cf); }
+.setup-steps li.on a { color: var(--forest-900); border-color: var(--surya-500, #E8A210); background: var(--surya-50, #fff8e1); }
+.setup-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 24px; }
+.setup-ok { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #3FA535; font-weight: 700; }
+.setup-total { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 16px; border: 1.5px solid var(--sand-200); background: linear-gradient(135deg, rgba(63, 165, 53, 0.16), rgba(63, 165, 53, 0.03)); margin-bottom: 12px; }
+.setup-total svg { color: #3FA535; flex-shrink: 0; }
+.setup-total b { display: block; font-size: 28px; letter-spacing: -0.02em; }
+.setup-total span { font-size: 13px; color: var(--muted-text); }
+.setup-reminder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin: 0 0 18px; border-radius: 14px; border: 1.5px dashed var(--surya-500, #E8A210); background: var(--surya-50, #fff8e1); color: var(--forest-900); }
+.setup-reminder p { flex: 1 1 220px; margin: 0; font-size: 14px; }
+.setup-reminder svg { color: var(--surya-600, #c98a00); flex-shrink: 0; }
+.setup-reminder .button { padding: 6px 14px; min-height: 34px; font-size: 13.5px; }
+.setup-reminder-close { border: 0; background: none; color: inherit; cursor: pointer; padding: 4px; display: inline-grid; place-items: center; }

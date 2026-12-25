@@ -7,6 +7,8 @@ import { MotionLayer } from "@/components/motion/motion-layer";
 import { GridPhase } from "@/components/shell/grid-phase";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { UserMenu } from "@/components/shell/user-menu";
+import { SetupReminder } from "@/components/shell/setup-reminder";
+import type { SetupStatus } from "@/services/setup";
 import { homeFor, type Viewer } from "@/lib/auth/viewer";
 import { NAV, ROLE_LABEL } from "@/lib/nav";
 import { storageMode } from "@/lib/store";
@@ -15,7 +17,7 @@ import { storageMode } from "@/lib/store";
  * Everything a signed-in person sees around a page: the top bar, the floating menu for their role, and a
  * short footer. Technical details such as the storage mode are shown to administrators only.
  */
-export function AppShell({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
+export function AppShell({ viewer, setup, children }: { viewer: Viewer; setup?: SetupStatus | null; children: ReactNode }) {
   const name = viewer.user?.displayName ?? "Administrator";
   return (
     <>
@@ -39,6 +41,7 @@ export function AppShell({ viewer, children }: { viewer: Viewer; children: React
 
       <MotionLayer />
       <main id="main" className="container app-main">
+        {setup && setup.next ? <SetupReminder next={setup.next} missing={[!setup.bill && "your electricity bill", !setup.gas && "your cooking gas SMS"].filter((m): m is string => Boolean(m))} /> : null}
         {children}
       </main>
 

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ImpactChart } from "@/components/charts/impact-chart-lazy";
 import { LpgSms } from "@/components/lpg/lpg-sms";
 import { Card } from "@/components/ui/card";
@@ -200,14 +199,7 @@ export default async function FootprintPage() {
 
 
       <Card title="Cooking gas (refill SMS)" id="lpg" className="card-accent-surya" icon={<Flame size={20} className="card-icon surya" style={{ margin: 0 }} />}>
-        {show.lpg ? (
-          <LpgSms refills={refills} aiOn={aiEnabled()} />
-        ) : (
-          <div style={{ display: "grid", gap: "10px", justifyItems: "start" }}>
-            <KeyPoints items={[{ icon: <Flame size={14} aria-hidden="true" />, text: <>Your home profile: <b>no LPG</b></>, tone: "plain" }]} />
-            <Link className="button button-outline" href="/profile">Cook with LPG? Update my home</Link>
-          </div>
-        )}
+        <LpgSms refills={refills} aiOn={aiEnabled()} />
       </Card>
 
       <Card title="Odometer (real km)" id="odometer" className="card-accent-green" icon={<Gauge size={20} className="card-icon" style={{ margin: 0 }} />}>

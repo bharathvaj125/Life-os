@@ -33,10 +33,9 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   if (!user) return null;
   const [status, refills, { trend }] = await Promise.all([setupStatus(user), listLpgRefills(user.id), getFootprintView(user.id)]);
   const asked = (await searchParams).step;
-  let step: Step = asked === "gas" || asked === "result" || asked === "bill" ? asked : (status.next ?? "result");
-  if (step === "gas" && !status.usesGas) step = "result";
+  const step: Step = asked === "gas" || asked === "result" || asked === "bill" ? asked : (status.next ?? "result");
   const at = STEPS.findIndex((s) => s.key === step);
-  const afterBill = status.usesGas ? "/setup?step=gas" : "/setup?step=result";
+  const afterBill = "/setup?step=gas";
   const inAp = isApPincode(user.pincode);
   const latest = trend.latest;
 

@@ -39,14 +39,14 @@ export interface LpgBatchResult {
 
 /**
  * Adds a cooking gas refill from the SMS the gas company sent. The SMS is read by the rules in lpg/sms.ts and, when the
- * AI is on, by Claude too: Claude also reads layouts the rules do not know, and says when a text looks typed rather
+ * AI is on, by the AI too: it also reads layouts the rules do not know, and says when a text looks typed rather
  * than sent by the company. The booking number counts once across every account. The SMS itself is not kept.
  */
 export async function addLpgFromSms(user: User, text: string, now: Date = new Date()): Promise<{ date: string; brand: LpgBrand; checkedByAi: boolean; refills: LpgRefillView[] }> {
-  canAddGas(user);
   if (isBlocked(`lpg-sms:${user.id}`, 10)) throw new ApiError(429, "You sent many messages just now. Please wait 15 minutes and try again.");
   recordFailure(`lpg-sms:${user.id}`);
   const added = await addOne(user, { text }, now);
+  await markCooksWithLpg(user);
   await refreshVerifiedMonths(user.id, now);
   return { ...added, refills: await listLpgRefills(user.id) };
 }
@@ -56,7 +56,6 @@ export async function addLpgFromSms(user: User, text: string, now: Date = new Da
  * Each is checked exactly like a shared SMS. Oldest first, so the gap between refills is judged in order.
  */
 export async function addLpgFromInbox(user: User, messages: InboxSms[], now: Date = new Date()): Promise<{ results: LpgBatchResult[]; checkedByAi: boolean; refills: LpgRefillView[] }> {
-  canAddGas(user);
   if (isBlocked(`lpg-inbox:${user.id}`, 5)) throw new ApiError(429, "You sent your gas SMS several times just now. Please wait 15 minutes and try again.");
   recordFailure(`lpg-inbox:${user.id}`);
 
@@ -73,12 +72,19 @@ export async function addLpgFromInbox(user: User, messages: InboxSms[], now: Dat
       results[i] = { status: e.status === 409 ? "already" : "refused", reason: e.message };
     }
   }
-  if (results.some((r) => r.status === "added")) await refreshVerifiedMonths(user.id, now);
+  if (results.some((r) => r.status === "added")) {
+    await markCooksWithLpg(user);
+    await refreshVerifiedMonths(user.id, now);
+  }
   return { results, checkedByAi, refills: await listLpgRefills(user.id) };
 }
 
-function canAddGas(user: User) {
-  if (user.equipment && !user.equipment.lpg) throw new ApiError(403, "Your home profile says you do not cook with LPG. Change it under My home first.");
+/**
+ * Every home can send a refill SMS. A checked refill proves the home cooks with LPG, so a profile that said otherwise
+ * (an older account, or LPG not ticked at sign-up) is corrected, and gas tips and the footprint then include it.
+ */
+async function markCooksWithLpg(user: User) {
+  if (user.equipment && !user.equipment.lpg) await getRepository().updateUser(user.id, { equipment: { ...user.equipment, lpg: true } });
 }
 
 async function addOne(user: User, sms: InboxSms, now: Date): Promise<{ date: string; brand: LpgBrand; checkedByAi: boolean }> {

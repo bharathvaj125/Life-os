@@ -37,7 +37,7 @@ const SPECS: Record<DemoKey, Spec> = {
   desai: {
     user: {
       role: "citizen", displayName: "Arun Kumar (demo)", pincode: "641018", householdSize: 3, homeType: "independent", ownership: "owner", roofAccess: "own",
-      equipment: equip({ acCount: 1, washingMachine: true, waterPump: true, inductionStove: true, ev: "two-wheeler", rooftopSolar: true }),
+      equipment: equip({ acCount: 1, washingMachine: true, waterPump: true, inductionStove: true, lpg: true, ev: "two-wheeler", rooftopSolar: true }),
     },
     kwh: [236, 228, 205],
     rate: 6.4,

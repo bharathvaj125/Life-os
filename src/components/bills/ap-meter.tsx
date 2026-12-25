@@ -5,6 +5,7 @@ import { CheckCircle2, ExternalLink, Gauge, Send } from "lucide-react";
 import { AP_DISCOMS, AP_PAGES, type ApDiscom } from "@/lib/bills/ap-discoms";
 import { effectiveElectricityKgPerKwh } from "@/lib/calculations/emission-factors";
 import { FormError } from "@/components/ui/field";
+import { KeyPoints } from "@/components/ui/key-points";
 import { callApi } from "@/lib/client-api";
 import { useAction } from "@/lib/use-action";
 
@@ -64,9 +65,13 @@ export function ApMeter({ suggested }: { suggested: ApDiscom | null }) {
 
   return (
     <div className="ap-meter">
-      <p className="muted" style={{ margin: 0 }}>
-        Smart meter or not, your DISCOM shows your units on its own website. {canOpen ? "Open your DISCOM's page below, sign in or enter your service number yourself, then tap Send this page at the top." : "Open your DISCOM's page to see your units. To bring them into LiFE-OS without typing, use the LiFE-OS Android app: it opens the same page and sends it here."}
-      </p>
+      <KeyPoints
+        items={[
+          { icon: <Gauge size={14} aria-hidden="true" />, text: <>Units from <b>your DISCOM&apos;s own page</b></> },
+          { text: <b>Nothing typed</b> },
+          { text: canOpen ? "Open it below → tap Send this page" : "Send it in from the Android app", tone: "sun" },
+        ]}
+      />
       {suggested ? <p style={{ margin: 0, fontSize: "13.5px" }}>Your PIN code is usually served by <strong>{AP_DISCOMS[suggested].name}</strong>.</p> : null}
       <div className="tnpdcl-services">
         {pages.map((p) => (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, FileUp, Landmark, Leaf, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { More } from "@/components/ui/more";
+import { KeyPoints } from "@/components/ui/key-points";
 import { TNPDCL_QUICKPAY_URL, TNPDCL_SERVICES, type TnpdclServiceKey } from "@/lib/bills/tnpdcl";
 import type { BillRow } from "@/lib/calculations/bill-history";
 import { BillChangeLine } from "./saved-bills";
@@ -13,7 +14,7 @@ import { EMISSION_FACTORS, effectiveElectricityKgPerKwh } from "@/lib/calculatio
 /** The bridge the LiFE-OS Android app adds to the page. Absent in an ordinary browser. */
 interface AndroidBridge {
   openTnpdcl(): void;
-  /** App 0.2.0 and newer: open one of TNPDCL's pages (Quick Pay, e-Invoice, bill status, receipts, account). */
+  /** App 0.2.0 and newer: open one of TNPDCL's bill pages (e-Invoice or Quick Pay). */
   openTnpdclPage?(key: TnpdclServiceKey): void;
   /** JSON {"base64": "...", "sourceUrl": "...", "fileName": "..."} of the bill the app just downloaded, or "" when none. */
   takeBill(): string;
@@ -25,6 +26,10 @@ interface AndroidBridge {
   openApPage?(key: string): void;
   /** App 0.4.0 and newer: JSON {"discom","pageKey","url","text"} of the DISCOM page the household chose to send, or "". */
   takeMeterPage?(): string;
+  /** App 0.5.0 and newer: asks for the SMS permission, then finds the gas refill SMS in the inbox ('lifeos-gas-sms' event). */
+  findGasSms?(): void;
+  /** App 0.5.0 and newer: JSON {"denied", "messages": [{"text","sender","receivedOn"}]} of the gas SMS found, or "". */
+  takeGasSms?(): string;
 }
 declare global {
   interface Window {
@@ -138,9 +143,14 @@ export function OfficialBill() {
 
   return (
     <div className="official-bill">
-      <p className="muted" style={{ marginTop: 0 }}>
-        Get your bill <strong>straight from TNPDCL</strong>. Nothing is typed in, so it is the strongest proof.
-      </p>
+      <KeyPoints
+        className="card-points"
+        items={[
+          { icon: <Landmark size={14} aria-hidden="true" />, text: <>Straight from <b>TNPDCL</b></> },
+          { text: <b>Nothing typed</b> },
+          { text: "Strongest proof", tone: "sun" },
+        ]}
+      />
 
       {inApp ? (
         <Button type="button" className="button-surya" disabled={pending} onClick={() => window.LifeOsAndroid?.openTnpdcl()}>
@@ -150,9 +160,9 @@ export function OfficialBill() {
         <>
           <ol className="official-steps">
             <li>
-              Open <a href={TNPDCL_QUICKPAY_URL} target="_blank" rel="noopener noreferrer">TNPDCL Quickpay <ExternalLink size={12} aria-hidden="true" /></a>, enter your service connection number and the CAPTCHA, and download the bill PDF.
+              Open <a href={TNPDCL_QUICKPAY_URL} target="_blank" rel="noopener noreferrer">TNPDCL Quick Pay <ExternalLink size={12} aria-hidden="true" /></a> and download the bill PDF.
             </li>
-            <li>Upload that PDF here, as it is. Do not open it in an editor or print it again.</li>
+            <li>Upload it here <strong>as it is</strong> (not edited or re-printed).</li>
           </ol>
           <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f, "file-upload"); }} />
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -160,7 +170,7 @@ export function OfficialBill() {
               <FileUp size={17} aria-hidden="true" /> {pending ? "Checking your bill…" : "Upload the TNPDCL bill PDF"}
             </Button>
             <span className="muted" style={{ fontSize: "12.5px", display: "inline-flex", gap: "6px", alignItems: "center" }}>
-              <Smartphone size={14} aria-hidden="true" /> In the LiFE-OS Android app this happens in one step, without leaving the app.
+              <Smartphone size={14} aria-hidden="true" /> One tap in the Android app
             </span>
           </div>
         </>
@@ -218,16 +228,16 @@ export function OfficialBill() {
 }
 
 /**
- * TNPDCL's own pages for paying, the bill PDF, bill status and receipts. In the Android app they open inside the app
- * (receipts and bills can be saved to the phone); in a browser they open in a new tab.
+ * TNPDCL's own pages that give the bill PDF. In the Android app they open inside the app and the bill is checked
+ * there; in a browser they open in a new tab.
  */
 function TnpdclServices({ inApp }: { inApp: boolean }) {
   const canOpen = useSyncExternalStore(noop, () => typeof window.LifeOsAndroid?.openTnpdclPage === "function", () => false);
   return (
     <div className="tnpdcl-services">
-      <strong className="tnpdcl-services-title">Get your bill PDF</strong>
+      <strong className="tnpdcl-services-title">Where to get your bill</strong>
       {inApp && !canOpen ? (
-        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to download bill PDFs and past bills inside the app.</p>
+        <p className="muted" style={{ margin: "4px 0 0", fontSize: "13px" }}>Update the LiFE-OS app to download bill PDFs inside the app.</p>
       ) : null}
       <ul>
         {TNPDCL_SERVICES.map((s) => (
@@ -249,7 +259,7 @@ function TnpdclServices({ inApp }: { inApp: boolean }) {
         ))}
       </ul>
       <p className="muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-        These are TNPDCL&apos;s official pages. LiFE-OS only reads the bill PDF you choose.
+        Official TNPDCL pages · LiFE-OS never sees payment details
       </p>
     </div>
   );

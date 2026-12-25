@@ -78,7 +78,7 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
       priority: 100,
       title: "Evening peak is on right now",
       why: "Household demand across the grid typically peaks between about 6 and 10 PM. Check your DISCOM for its exact time-of-day rules.",
-      action: `Hold the ${loads} until after 10 PM, or run them before 6 PM.`,
+      action: `Hold the ${loads}: after 10 PM or before 6 PM.`,
     });
   }
 
@@ -95,13 +95,13 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
     const rise = (latest.electricityKwh - previous.electricityKwh) / previous.electricityKwh;
     if (rise >= 0.1) {
       const kwh = Math.round(latest.electricityKwh - previous.electricityKwh);
-      out.push({ id: "usage-up", category: "energy", priority: 80, title: `Usage rose ${Math.round(rise * 100)}% from last month`, why: `${latest.electricityKwh} kWh against ${previous.electricityKwh} kWh.`, action: "Look for a new always-on load or longer AC and geyser hours, and bring it back to last month's level.", savingKwhPerMonth: kwh, savingInrPerMonth: inr(kwh) });
+      out.push({ id: "usage-up", category: "energy", priority: 80, title: `Usage rose ${Math.round(rise * 100)}% from last month`, why: `${latest.electricityKwh} kWh against ${previous.electricityKwh} kWh.`, action: "Find the new always-on load: AC or geyser hours.", savingKwhPerMonth: kwh, savingInrPerMonth: inr(kwh) });
     }
   }
 
   if (perPerson > 90) {
     const kwh = Math.round(latest.electricityKwh * 0.1);
-    out.push({ id: "high-usage", category: "energy", priority: 70, title: "Above the usual use per person", why: `About ${Math.round(perPerson)} kWh per person this month. Many households stay under 90 (a rule of thumb, not a standard).`, action: "Start with the biggest loads: AC, geyser, fridge and water pump timers.", savingKwhPerMonth: kwh, savingInrPerMonth: inr(kwh) });
+    out.push({ id: "high-usage", category: "energy", priority: 70, title: "Above the usual use per person", why: `About ${Math.round(perPerson)} kWh per person this month. Many households stay under 90 (a rule of thumb, not a standard).`, action: "Start with AC, geyser, fridge and pump.", savingKwhPerMonth: kwh, savingInrPerMonth: inr(kwh) });
   }
 
   // With a live forecast the weather decides; without one we fall back to the hot months of the calendar.
@@ -117,21 +117,21 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
   }
 
   if (hasAc && weather && !hotToday && weather.today.maxC <= MILD_DAY_C && latest.electricityKwh >= 100) {
-    out.push({ id: "mild-day", category: "energy", priority: 55, title: "Mild day: give the AC a rest", why: `Today's high in ${weather.city} is ${Math.round(weather.today.maxC)} °C, cool enough for a fan and open windows.`, action: "Use a fan and open windows in the evening instead of running the AC.", href: "/actions" });
+    out.push({ id: "mild-day", category: "energy", priority: 55, title: "Mild day: give the AC a rest", why: `Today's high in ${weather.city} is ${Math.round(weather.today.maxC)} °C, cool enough for a fan and open windows.`, action: "Fan and open windows tonight, AC off.", href: "/actions" });
   }
 
   if (weather && weather.today.sunshineHours >= SUNNY_DAY_HOURS && maybeHas((e) => e.dryer)) {
-    out.push({ id: "sun-dry", category: "energy", priority: 52, title: "Sunny day: dry the laundry outside", why: `About ${Math.round(weather.today.sunshineHours)} hours of sunshine are forecast for ${weather.city} today.`, action: "Hang washing out in the sun instead of using the dryer, and tick the air-dry task.", href: "/actions" });
+    out.push({ id: "sun-dry", category: "energy", priority: 52, title: "Sunny day: dry the laundry outside", why: `About ${Math.round(weather.today.sunshineHours)} hours of sunshine are forecast for ${weather.city} today.`, action: "Dry clothes in the sun, not the dryer.", href: "/actions" });
   }
 
   if (latest.carKm >= 200) {
     const kg = Math.round(latest.carKm * 0.3 * (EMISSION_FACTORS.carKgPerKm - EMISSION_FACTORS.publicKgPerKm));
-    out.push({ id: "shift-car-km", category: "mobility", priority: 60, title: "Swap some car trips", why: `You logged ${latest.carKm} km by car this month.`, action: "Replace about a third of those km with the bus, metro or a shared ride.", savingKgPerMonth: kg });
+    out.push({ id: "shift-car-km", category: "mobility", priority: 60, title: "Swap some car trips", why: `You logged ${latest.carKm} km by car this month.`, action: "Move a third of those km to bus or metro.", savingKgPerMonth: kg });
   }
 
   if (latest.lpgCylinders >= 1) {
     const kg = Math.round(latest.lpgCylinders * EMISSION_FACTORS.lpgKgPerCylinder * 0.1);
-    out.push({ id: "pressure-cooker", category: "cooking", priority: 50, title: "Cook smarter with LPG", why: "Pressure cooking and lids on pans can cut cooking gas use by around 10%.", action: "Use a pressure cooker for dal and rice, and soak pulses ahead.", savingKgPerMonth: kg });
+    out.push({ id: "pressure-cooker", category: "cooking", priority: 50, title: "Cook smarter with LPG", why: "Pressure cooking and lids on pans can cut cooking gas use by around 10%.", action: "Pressure-cook dal and rice. Soak pulses first.", savingKgPerMonth: kg });
   }
 
   if (surelyHas((e) => e.ev !== "none")) {
@@ -140,15 +140,15 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
 
   if (surelyHas((e) => e.rooftopSolar)) {
     const sunny = hour >= 10 && hour < 15;
-    out.push({ id: "use-your-solar", category: "solar", priority: sunny ? 85 : 56, title: sunny ? "Your panels are working: run heavy loads now" : "Plan heavy loads for 10 AM to 3 PM", why: "Power you generate yourself is the cleanest unit you can use, and midday is when your panels produce the most.", action: "Run the washing machine, pump or dishwasher in the midday window.", href: "/actions" });
+    out.push({ id: "use-your-solar", category: "solar", priority: sunny ? 85 : 56, title: sunny ? "Your panels are working: run heavy loads now" : "Plan heavy loads for 10 AM to 3 PM", why: "Power you generate yourself is the cleanest unit you can use, and midday is when your panels produce the most.", action: "Washing machine, pump, dishwasher: 10 AM–3 PM.", href: "/actions" });
   }
 
   if (surelyHas((e) => e.geyser)) {
-    out.push({ id: "geyser-timer", category: "energy", priority: 54, title: "Time your geyser", why: "A water heater left on keeps reheating. Heating for 20 to 30 minutes before use, outside 6 to 10 PM, wastes the least.", action: "Put the geyser on a timer or a switch you remember to turn off.", href: "/actions" });
+    out.push({ id: "geyser-timer", category: "energy", priority: 54, title: "Time your geyser", why: "A water heater left on keeps reheating. Heating for 20 to 30 minutes before use, outside 6 to 10 PM, wastes the least.", action: "Geyser on for 20–30 min before use, then off.", href: "/actions" });
   }
 
   if (surelyHas((e) => e.waterPump)) {
-    out.push({ id: "pump-midday", category: "energy", priority: 45, title: "Fill the tank at midday", why: "Pumping in the evening adds to the peak. A midday fill suits solar hours and spares the grid.", action: "Run the pump between 10 AM and 3 PM.", href: "/actions" });
+    out.push({ id: "pump-midday", category: "energy", priority: 45, title: "Fill the tank at midday", why: "Pumping in the evening adds to the peak. A midday fill suits solar hours and spares the grid.", action: "Run the pump 10 AM–3 PM.", href: "/actions" });
   }
 
   if (latest.electricityKwh >= 250 && !surelyHas((e) => e.rooftopSolar) && roofAccess !== "none") {
@@ -156,10 +156,10 @@ export function generateNudges({ householdSize, snapshots, now, weather, equipme
   }
 
   const standby = Math.round(latest.electricityKwh * 0.05);
-  out.push({ id: "standby", category: "energy", priority: 30, title: "Hunt for standby loads", why: "Idle TVs, set-top boxes and chargers can add up to about 5% of a home's use. This is a rule of thumb, so your figure may differ.", action: "Put entertainment gear on a switchable strip and turn it off at night.", savingKwhPerMonth: standby, savingInrPerMonth: inr(standby) });
+  out.push({ id: "standby", category: "energy", priority: 30, title: "Hunt for standby loads", why: "Idle TVs, set-top boxes and chargers can add up to about 5% of a home's use. This is a rule of thumb, so your figure may differ.", action: "TV and set-top box on one strip, off at night.", savingKwhPerMonth: standby, savingInrPerMonth: inr(standby) });
 
   if (!previous) {
-    out.push({ id: "add-next-month", category: "energy", priority: 20, title: "Add your next bill to see your trend", why: "A trend needs two bills. TNPDCL bills every two months.", action: "Get the next bill from TNPDCL when it comes. Nothing to type.", href: "/footprint#bill" });
+    out.push({ id: "add-next-month", category: "energy", priority: 20, title: "Add your next bill to see your trend", why: "A trend needs two bills. TNPDCL bills every two months.", action: "Get the next bill from TNPDCL. Nothing to type.", href: "/footprint#bill" });
   }
 
   for (const n of out) {

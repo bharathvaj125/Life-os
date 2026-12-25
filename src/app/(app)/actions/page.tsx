@@ -4,6 +4,7 @@ import { ProofUpload } from "@/components/actions/proof-upload";
 import { LiveWeatherNudges } from "@/components/weather/live-weather";
 import { Card } from "@/components/ui/card";
 import { More } from "@/components/ui/more";
+import { KeyPoints } from "@/components/ui/key-points";
 import { GameDeck } from "@/components/gamification/game-deck";
 import { Stat } from "@/components/ui/field";
 import { BILL_SAVINGS_TASK_ID } from "@/lib/calculations/bill-savings";
@@ -71,9 +72,14 @@ export default async function ActionsPage() {
     <>
       <p className="eyebrow">Nudges & micro-tasks</p>
       <h1>Actionable Everyday Habits</h1>
-      <p className="intro">
-        Picked for your home and the time of day. Do one, snap a photo, and the AI checks it in seconds.
-      </p>
+      <KeyPoints
+        className="page-points"
+        items={[
+          { icon: <Sparkles size={14} aria-hidden="true" />, text: <>Picked for <b>your home</b> and the hour</> },
+          { text: <>Snap a photo → <b>AI checks it</b> in seconds</>, tone: "sun" },
+          { text: "10 points per kg CO₂ cut", tone: "plain" },
+        ]}
+      />
 
       <GameDeck
         rating={deckRating(rating)}
@@ -91,13 +97,10 @@ export default async function ActionsPage() {
       </section>
 
       <Card
-        title="Dynamic Contextual Suggestions"
+        title="Suggestions for right now"
         className="card-accent-surya"
         icon={<Sparkles size={20} className="card-icon surya" style={{ margin: 0 }} />}
       >
-        <p style={{ margin: "0 0 16px" }}>
-          These recommendations adapt to your reported bill size, family members, and current peak grid hours.
-        </p>
         <NudgeList nudges={nudges} />
         <LiveWeatherNudges pincode={user.pincode} householdSize={user.householdSize} snapshots={snapshots.slice(-2)} serverWeather={weather} serverNudgeIds={nudges.map((n) => n.id)} equipment={user.equipment} roofAccess={user.roofAccess} />
       </Card>
@@ -108,7 +111,7 @@ export default async function ActionsPage() {
             Action Catalog
           </h2>
           <p className="muted" style={{ margin: "4px 0 0" }}>
-            Each counts once a day, week or ever. Real bill savings earn more.
+            Once a day, a week or ever · bill savings earn the most
           </p>
         </div>
         <div style={{ display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "12.5px", color: "var(--muted-text)" }}>

@@ -173,11 +173,11 @@ export function RegisterWizard({ initialKind, google, googleOn }: { initialKind?
       {/* ---------- Household: bill ---------- */}
       {kind === "citizen" && step === 2 ? (
         <form className="form" onSubmit={next} style={{ maxWidth: "none" }}>
-          <p className="muted" style={{ margin: 0 }}>Nothing to type here. Right after you sign up, you get your bill straight from TNPDCL and it sets your starting footprint.</p>
+          <p className="muted" style={{ margin: 0 }}>Nothing to type here. Right after you sign up, a short setup gets your bill and your gas SMS and shows your footprint. You can skip it and finish later.</p>
           <ol className="bill-next">
-            <li><strong>Open TNPDCL Quick Pay</strong> from the next screen. Enter your service connection number and the CAPTCHA.</li>
+            <li><strong>Open TNPDCL&apos;s e-Invoice or Quick Pay</strong> from the next screen and enter your consumer number.</li>
             <li><strong>Download the bill PDF</strong> and upload it as it is. In the Android app this is one step.</li>
-            <li><strong>See your footprint:</strong> the units, the kg of CO₂ they make, and the rupees, from the official bill.</li>
+            <li><strong>Add your gas refill SMS</strong>, then <strong>see your footprint</strong> from the bill and the SMS.</li>
           </ol>
           <p className="muted" style={{ margin: 0, fontSize: "13.5px" }}>In Andhra Pradesh? Open your DISCOM&apos;s page (APSPDCL, APCPDCL or APEPDCL) in the LiFE-OS app instead.</p>
           <Actions step={step} back={back} />

@@ -28,7 +28,6 @@ export const AP_PAGES: ApPage[] = [
   { key: "apcpdcl-smart", discom: "APCPDCL", title: "APCPDCL smart meter portal", url: "https://cportal.aeslami-apcp.com/", hint: "Log in with your consumer ID and password (or sign up there). Open the usage page, then tap Send this page.", smartMeter: true },
   { key: "apcpdcl-bill", discom: "APCPDCL", title: "APCPDCL view bill", url: "https://www.apcpdcl.in/ConsumerDashboard/serviceDetails.jsp", hint: "Enter your service number and the sum shown. When the bill details show, tap Send this page.", smartMeter: false },
   { key: "apspdcl-bill", discom: "APSPDCL", title: "APSPDCL view bill", url: "https://www.apspdcl.in/ConsumerDashboard/serviceDetails.jsp", hint: "Enter your 13-digit service number, mobile number and the sum shown. When the bill details show, tap Send this page.", smartMeter: false },
-  { key: "apspdcl-login", discom: "APSPDCL", title: "APSPDCL consumer login", url: "https://www.apspdcl.in/ConsumerDashboard/login.jsp", hint: "Log in to your APSPDCL account, open your consumption or bill page, then tap Send this page.", smartMeter: false },
   { key: "apepdcl-bill", discom: "APEPDCL", title: "APEPDCL view bill", url: "https://www.apeasternpower.com/viewBillDetailsMain", hint: "Enter your service number. When the bill details show, tap Send this page.", smartMeter: false },
 ];
 

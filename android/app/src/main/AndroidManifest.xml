@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- Proof photos are taken with the live camera inside the app, never picked from the gallery. Android asks first. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only used when the household taps "Find my gas SMS": reads the gas refill SMS, nothing else. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application

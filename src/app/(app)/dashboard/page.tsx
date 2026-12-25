@@ -306,16 +306,11 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      <Card title="Tailored Nudges for Your Home">
-        <div style={{ marginBottom: "16px" }}>
-          <p style={{ color: "var(--muted-text)", margin: 0 }}>
-            Dynamic recommendations prioritized based on your consumption level, household size, and current time of day.
-          </p>
-        </div>
+      <Card title="Tips for your home right now">
         <NudgeList nudges={nudges.slice(0, 3)} />
         <div style={{ marginTop: "16px", borderTop: "1px solid var(--sand-200)", paddingTop: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <span style={{ fontSize: "13px", color: "var(--muted-light)" }}>
-            Showing top {Math.min(3, nudges.length)} of {nudges.length} suggestions
+            Top {Math.min(3, nudges.length)} of {nudges.length}
           </span>
           <Link className="text-link" href="/actions">
             View all suggestions & tasks →

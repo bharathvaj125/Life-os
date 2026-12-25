@@ -15,6 +15,6 @@ export async function POST(request: Request) {
     await endGoogleSignup();
     await endAdminSession();
     await startUserSession(user.id);
-    return { id: user.id, displayName: user.displayName, role: user.role, home: "/footprint#bill" };
+    return { id: user.id, displayName: user.displayName, role: user.role, home: "/setup" };
   }, 201);
 }

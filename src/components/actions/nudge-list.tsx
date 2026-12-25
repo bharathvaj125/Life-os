@@ -84,16 +84,8 @@ export function NudgeList({ nudges }: { nudges: Nudge[] }) {
                   <span className="chip" style={{ background: "var(--terra-100)", color: "var(--terra-600)", fontSize: "11px" }}>
                     Bill Alert
                   </span>
-                ) : (
-                  <span className="chip" style={{ fontSize: "11px" }}>
-                    Recommendation
-                  </span>
-                )}
-                {n.reward ? (
-                  n.reward.points > 0 ? <span className="chip surya" style={{ fontSize: "11px", fontWeight: 700 }}>+{n.reward.points} pts</span> : null
-                ) : (
-                  <span className="chip" style={{ fontSize: "11px" }} title="Advice only. There is no task to tick for this one.">Tip only, no points</span>
-                )}
+                ) : null}
+                {n.reward && n.reward.points > 0 ? <span className="chip surya" style={{ fontSize: "11px", fontWeight: 700 }}>+{n.reward.points} pts</span> : null}
               </div>
             </div>
 
@@ -120,8 +112,8 @@ export function NudgeList({ nudges }: { nudges: Nudge[] }) {
                     fontFamily: "JetBrains Mono, monospace",
                   }}
                 >
-                  ⚡ Potential Saving: ~{n.savingKwhPerMonth ? `${num(n.savingKwhPerMonth)} kWh` : `${num(n.savingKgPerMonth ?? 0)} kg CO₂e`}/mo
-                  {n.savingInrPerMonth ? ` (≈ ${inr(n.savingInrPerMonth)})` : ""}
+                  ⚡ Save ~{n.savingKwhPerMonth ? `${num(n.savingKwhPerMonth)} units` : `${num(n.savingKgPerMonth ?? 0)} kg CO₂`}/month
+                  {n.savingInrPerMonth ? ` · ≈ ${inr(n.savingInrPerMonth)}` : ""}
                 </span>
               </div>
             ) : null}
@@ -145,7 +137,7 @@ export function NudgeList({ nudges }: { nudges: Nudge[] }) {
                 }}
               >
                 <HelpCircle size={13} style={{ color: "var(--surya-600)" }} />
-                <span>Why this nudge?</span>
+                <span>Why?</span>
                 {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
 
@@ -189,7 +181,7 @@ export function NudgeList({ nudges }: { nudges: Nudge[] }) {
                   lineHeight: "1.5",
                 }}
               >
-                <strong>Scientific Basis:</strong> {n.why}
+                {n.why}
               </div>
             ) : null}
           </div>

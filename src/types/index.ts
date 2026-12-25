@@ -261,7 +261,7 @@ export type TaskProofStatus = "pending" | "approved" | "rejected";
  * A photo sent as evidence for a high-impact action, waiting for an administrator. The photo is kept only until
  * it has been reviewed and is deleted straight after, whatever the decision, so we do not hold pictures of homes.
  */
-/** Claude's look at a proof photo, shown to the administrator beside it. It never awards points by itself. */
+/** The AI's look at a proof photo, shown to the administrator beside it. It never awards points by itself. */
 export interface AiPhotoCheck {
   kind: "task" | "odometer";
   verdict: "matches" | "unclear" | "does_not_match";

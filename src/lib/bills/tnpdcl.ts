@@ -52,15 +52,16 @@ export const TNPDCL_GSTIN = "33AADCT4784E1ZC";
 export const TNPDCL_HOSTS = ["tnebnet.org", "tnebltd.gov.in", "tnpdcl.org"];
 export const TNPDCL_QUICKPAY_URL = "https://www.tnebnet.org/qwp/qpay";
 
-export type TnpdclServiceKey = "quickpay" | "payonline" | "billstatus" | "einvoice" | "ereceipt";
+export type TnpdclServiceKey = "einvoice" | "quickpay";
 
 /**
- * TNPDCL's own consumer pages for downloading bill PDFs, as linked from https://www.tnpdcl.org/en/tnpdcl/
- * (checked 22 Dec 2026). Keep keys and addresses in step with TNPDCL_PAGES in the Android app's Config.kt.
+ * The two TNPDCL pages that give the bill PDF LiFE-OS reads (checked 25 Dec 2026). Bill status, receipts and the
+ * account login were dropped: they do not give the units. Keep keys and addresses in step with TNPDCL_PAGES in the
+ * Android app's Config.kt.
  */
 export const TNPDCL_SERVICES: { key: TnpdclServiceKey; title: string; what: string; url: string }[] = [
-  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Download your latest bill as a PDF.", url: "https://www.tnebnet.org/awp/einvoice" },
-  { key: "payonline", title: "My TNPDCL account", what: "Log in to download past bills for your connections.", url: "https://www.tnebnet.org/awp/login" },
+  { key: "einvoice", title: "Bill PDF (e-Invoice)", what: "Any month since Oct 2023 · consumer no. + registered mobile · no login", url: "https://www.tnebnet.org/awp/einvoice" },
+  { key: "quickpay", title: "Quick Pay", what: "Latest bill · consumer no. only · pay here too", url: TNPDCL_QUICKPAY_URL },
 ];
 
 export function isTnpdclHost(url: string): boolean {

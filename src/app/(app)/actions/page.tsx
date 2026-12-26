@@ -51,7 +51,12 @@ function TaskControl({ task: t }: { task: TaskView }) {
       </p>
     );
   }
-  return <ProofUpload taskId={t.id} points={t.points} status={t.proofStatus} done={t.doneInWindow} hint={t.photo} cadence={t.cadence} blockedReason={t.blockedReason} />;
+  return <ProofUpload taskId={t.id} points={t.points} status={t.proofStatus} done={t.doneInWindow} hint={t.photo} beforeHint={t.before} pair={t.proof === "before-after"} cadence={t.cadence} blockedReason={t.blockedReason} />;
+}
+
+function ProofChip({ task }: { task: TaskView }) {
+  if (!task.proof) return null;
+  return <span className="chip">{task.proof === "before-after" ? "Before & after photos" : "AI-checked photo"}</span>;
 }
 
 export default async function ActionsPage() {
@@ -141,6 +146,15 @@ export default async function ActionsPage() {
         </div>
       </div>
 
+      {!user.equipment ? (
+        <Card title="Tell us what is in your home" className="card-accent-surya">
+          <p style={{ margin: 0 }}>
+            Tasks are picked for the appliances you have, so nobody is asked to photograph an AC or a scooter they do not own. Until you add yours, you see only the tasks every home can do.{" "}
+            <Link href="/profile">Add your appliances on My home</Link>
+          </p>
+        </Card>
+      ) : null}
+
       <div style={{ marginBottom: "28px" }}>
         <h3 style={{ fontSize: "19px", color: "var(--forest-900)", marginBottom: "14px" }}>
           ⚡ Daily Micro-Tasks
@@ -152,7 +166,7 @@ export default async function ActionsPage() {
                 <span className="chip">{CADENCE[t.cadence]}</span>
                 <PointsChip task={t} />
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
-                {t.proof ? <span className="chip">AI-checked photo</span> : null}
+                <ProofChip task={t} />
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
               <More label="How we count it"><p>{t.assumption}</p></More>
@@ -173,7 +187,7 @@ export default async function ActionsPage() {
                 <span className="chip">{CADENCE[t.cadence]}</span>
                 <PointsChip task={t} />
                 {t.window ? <span className="chip">{formatHour(t.window.fromHour)} to {formatHour(t.window.toHour)}</span> : null}
-                {t.proof ? <span className="chip">AI-checked photo</span> : null}
+                <ProofChip task={t} />
               </div>
               <p style={{ minHeight: "44px" }}>{t.description}</p>
               <More label="How we count it"><p>{t.assumption}</p></More>

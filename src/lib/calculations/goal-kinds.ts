@@ -9,7 +9,7 @@ export const HABIT_WEEKS = 4;
 export const HABIT_LABEL: Record<string, string> = {
   "ac-setpoint": "AC at 24 °C or warmer",
   "standby-off": "Standby off at the socket",
-  "geyser-short": "10 minutes less geyser",
+  "geyser-short": "Geyser off after the bath",
   "pressure-cook": "Cook in a pressure cooker",
   "peak-shift": "Heavy appliances outside 6–10 PM",
   "pump-midday": "Water pump at midday",

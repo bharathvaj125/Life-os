@@ -6,12 +6,12 @@ import { EMISSION_FACTORS } from "@/lib/calculations/emission-factors";
 const CATALOGUE: Task[] = [
   { id: "ac-setpoint", title: "Run the AC at 24–26 °C today", description: "Set the thermostat no lower than 24 °C.", category: "energy", cadence: "daily", points: 10, kwhSaved: 1, kgSaved: 0, assumption: "About 8 hours of AC, roughly 6% saved per degree, 2 degrees warmer, 1.2 kW average draw.", proof: "photo", photo: "The AC display or remote showing 24, 25 or 26 °C." },
   { id: "peak-shift", title: "Run heavy appliances outside 6–10 PM", description: "Move the washing machine, geyser or iron to off-peak hours.", category: "energy", cadence: "daily", points: 15, kwhSaved: 0, kgSaved: 0, assumption: "Eases peak demand but does not cut units, so no kWh saving is claimed.", proof: "photo", photo: "Your washing machine, geyser, iron or pump running, sent outside 6–10 PM." },
-  { id: "standby-off", title: "Switch standby devices off at the socket", description: "TV, set-top box, chargers and the printer.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.3, kgSaved: 0, assumption: "About 15 W of standby load for 20 hours.", proof: "photo", photo: "The TV or charger switched off at the wall socket." },
-  { id: "geyser-short", title: "Cut the geyser time by 10 minutes", description: "Switch off before the water is fully hot and use the stored heat.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.5, kgSaved: 0, assumption: "A 3 kW geyser running 10 minutes less.", proof: "photo", photo: "The geyser switched off at the wall." },
+  { id: "standby-off", title: "Switch standby devices off at the socket", description: "TV, set-top box, chargers and the printer.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.3, kgSaved: 0, assumption: "About 15 W of standby load for 20 hours.", proof: "before-after", before: "The socket switch on, with the TV or set-top box standby light lit.", photo: "The same socket switched off, the standby light gone." },
+  { id: "geyser-short", title: "Switch the geyser off after your bath", description: "Do not leave it on all day: it keeps reheating the tank.", category: "energy", cadence: "daily", points: 10, kwhSaved: 0.5, kgSaved: 0, assumption: "A 15–25 litre geyser left on all day keeps reheating its tank: about 0.5 kWh a day of standing heat loss.", proof: "before-after", before: "The geyser on, its light lit.", photo: "The same geyser switched off at the wall, its light off." },
   { id: "air-dry", title: "Air-dry the laundry this week", description: "Skip the dryer for a week.", category: "energy", cadence: "weekly", points: 20, kwhSaved: 4, kgSaved: 0, assumption: "Two dryer loads at about 2 kWh each.", proof: "photo", photo: "Your laundry drying on a line or a rack." },
-  { id: "led-swap", title: "Replace old bulbs with LEDs", description: "Swap incandescent or CFL bulbs in the rooms you use most.", category: "energy", cadence: "once", points: 40, kwhSaved: 219, kgSaved: 0, assumption: "First year: four lights, 25 W saved each, 6 hours a day (219 kWh). Counted once, when the photo is checked.", proof: "photo", photo: "The LED bulbs fitted and on, or their box." },
+  { id: "led-swap", title: "Replace old bulbs with LEDs", description: "Swap incandescent or CFL bulbs in the rooms you use most.", category: "energy", cadence: "once", points: 40, kwhSaved: 219, kgSaved: 0, assumption: "First year: four lights, 25 W saved each, 6 hours a day (219 kWh). Counted once, when the photos are checked.", proof: "before-after", before: "The old bulb or tube (filament bulb, CFL spiral or long tube) in its holder.", photo: "The new LED in the same holder, switched on." },
   { id: "bee-appliance", title: "Buy a BEE 5-star appliance", description: "Replace an old fridge, AC or fan with a 5-star rated one. Send a photo of its energy label.", category: "energy", cadence: "once", points: 40, kwhSaved: 200, kgSaved: 0, assumption: "First year: a 5-star fridge or AC uses about 200 kWh a year less than a 10-year-old one. Counted once, when the photo is checked.", proof: "photo", photo: "The BEE star label on the appliance." },
-  { id: "bldc-fan", title: "Switch to a BLDC ceiling fan", description: "Replace an old ceiling fan with a BEE 5-star BLDC fan. Send a photo of the fan's box or label.", category: "energy", cadence: "once", points: 40, kwhSaved: 178, kgSaved: 0, assumption: "First year, one fan: 45 W saved (75 W old fan against 30 W BLDC), 12 hours a day, 330 days (178 kWh). Counted once, when the photo is checked.", proof: "photo", photo: "The BLDC fan's box or label." },
+  { id: "bldc-fan", title: "Switch to a BLDC ceiling fan", description: "Replace an old ceiling fan with a BEE 5-star BLDC fan.", category: "energy", cadence: "once", points: 40, kwhSaved: 178, kgSaved: 0, assumption: "First year, one fan: 45 W saved (75 W old fan against 30 W BLDC), 12 hours a day, 330 days (178 kWh). Counted once, when the photos are checked.", proof: "before-after", before: "The old ceiling fan, still fitted.", photo: "The new BLDC fan in the same place, with its box or BEE label in view." },
   { id: "solar-water-heater", title: "Install a solar water heater", description: "Replace the electric geyser with a solar water heater. Send a photo of the heater on your roof.", category: "energy", cadence: "once", points: 40, kwhSaved: 528, kgSaved: 0, assumption: "First year: a 2 kW geyser used an hour a day, 330 days, 80% replaced by the sun (528 kWh). Counted once, when the photo is checked.", proof: "photo", photo: "The solar water heater on your roof." },
   { id: "solar-installed", title: "Get rooftop solar installed", description: "Send a photo of your installed panels or the inverter.", category: "community", cadence: "once", points: 40, kwhSaved: 1494, kgSaved: 0, assumption: "First year for the smallest system, 1 kW: 1,494 kWh a year in Tamil Nadu (PVGIS). A bigger system cuts more, and that shows on your bill. Counted once, when the photo is checked.", proof: "photo", photo: "Your solar panels or the inverter screen." },
   { id: "transit-day", title: "Leave the car at home for a day", description: "Use the bus, metro, a shared ride or walk.", category: "mobility", cadence: "weekly", points: 25, kwhSaved: 0, kgSaved: 1.4, assumption: "A 10 km trip by public transport instead of by car.", proof: "photo", photo: "Today's bus, metro or train ticket, or you on board." },
@@ -49,14 +49,22 @@ const NEEDS: Record<string, (e: Equipment, roof: RoofAccess | undefined) => bool
 
 /**
  * Whether a task applies to a home. When the equipment is unknown (accounts made before the wizard existed)
- * every task applies, except the three that only make sense for a specific appliance.
+ * only the tasks every home can do apply, plus the solar estimate when the roof is usable, so nobody is asked
+ * to photograph an AC or a scooter they do not have. The Actions page asks them to add their appliances.
  */
 export function taskApplies(task: Task, equipment: Equipment | undefined, roof?: RoofAccess): boolean {
   const needs = NEEDS[task.id];
   if (!needs) return true;
-  if (!equipment) return !["ev-night-charge", "pump-midday", "solar-selfuse", "solar-installed"].includes(task.id);
+  if (!equipment) return task.id === "solar-estimate" && roof !== "none";
   return needs(equipment, roof);
 }
+
+/** The heavy appliances a home owns that can move out of the evening peak, in plain words. */
+function heavyLoads(e: Equipment): string[] {
+  return [e.washingMachine && "washing machine", e.geyser && "geyser", e.dryer && "dryer", e.waterPump && "water pump", e.ev !== "none" && "EV charger"].filter((x): x is string => Boolean(x));
+}
+
+const orList = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
 
 /**
  * Words a task the way this home would say it. "Leave the car at home" means nothing to a family that only has a
@@ -64,6 +72,18 @@ export function taskApplies(task: Task, equipment: Equipment | undefined, roof?:
  * Km avoided is 10 on a bus or metro. Per km: car 0.17 kg, petrol two-wheeler 0.05 kg, public transport 0.03 kg.
  */
 export function personaliseTask(task: Task, equipment: Equipment | undefined): Task {
+  if (task.id === "peak-shift" && equipment) {
+    const loads = heavyLoads(equipment);
+    if (loads.length === 0) return task;
+    return { ...task, description: `Run your ${orList(loads)} before 6 PM or after 10 PM.`, photo: `Your ${orList(loads)} running, sent outside 6–10 PM.` };
+  }
+  if (task.id === "pressure-cook" && equipment) {
+    if (equipment.lpg) return { ...task, photo: "The pressure cooker on your gas stove." };
+    if (equipment.inductionStove) {
+      const kwh = 0.2;
+      return { ...task, description: "Dal, rice or vegetables in a pressure cooker on the induction cooktop.", kwhSaved: kwh, kgSaved: 0, points: carbonPoints(kgOf({ kwhSaved: kwh, kgSaved: 0 })), assumption: "About 0.2 kWh less on the induction cooktop per meal than cooking in an open pot.", photo: "The pressure cooker on your induction cooktop." };
+    }
+  }
   if (task.id !== "transit-day") return task;
   const car = equipment?.petrolCar ?? false;
   const bike = equipment?.petrolTwoWheeler ?? false;

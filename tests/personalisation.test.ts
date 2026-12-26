@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_EQUIPMENT, describeEquipment } from "@/features/equipment/catalog";
 import { DEMO_ACCOUNTS } from "@/features/demo/accounts";
-import { TASKS, getTask, taskApplies, tasksFor } from "@/features/gamification/tasks";
+import { SYSTEM_TASKS, TASKS, getTask, getTaskFor, taskApplies, tasksFor } from "@/features/gamification/tasks";
 import { calculateFootprint } from "@/lib/calculations/footprint";
 import { generateNudges } from "@/lib/calculations/nudges";
 import { appliancesFor } from "@/lib/calculations/schedule";
@@ -32,12 +32,49 @@ describe("which tasks apply to a home", () => {
     expect(taskApplies(getTask("solar-estimate")!, eq({ rooftopSolar: true }), "own")).toBe(false);
     expect(taskApplies(getTask("solar-estimate")!, eq({}), "none")).toBe(false);
   });
-  it("treats unknown equipment as show-everything, except tasks that need one specific appliance", () => {
+  it("gives a home with unknown equipment only the tasks every home can do", () => {
     const unknown = ids(tasksFor(undefined));
-    expect(unknown).toContain("ac-setpoint");
-    expect(unknown).toContain("geyser-short");
-    for (const needs of ["ev-night-charge", "pump-midday", "solar-selfuse", "solar-installed"]) expect(unknown).not.toContain(needs);
-    expect(unknown.length).toBe(TASKS.length - 4);
+    expect(unknown).toEqual(expect.arrayContaining(["standby-off", "led-swap", "bee-appliance", "bldc-fan", "join-challenge", "solar-estimate"]));
+    for (const needs of ["ac-setpoint", "geyser-short", "air-dry", "transit-day", "pressure-cook", "peak-shift", "ev-night-charge", "pump-midday", "solar-selfuse", "solar-installed", "solar-water-heater"]) expect(unknown).not.toContain(needs);
+    expect(ids(tasksFor(undefined, "none"))).not.toContain("solar-estimate");
+  });
+});
+
+describe("every task can be proved", () => {
+  it("needs a camera photo, or is one the app sees happen by itself", () => {
+    for (const t of TASKS) {
+      if (SYSTEM_TASKS.has(t.id)) expect(t.proof, t.id).toBeUndefined();
+      else {
+        expect(t.proof, t.id).toBeDefined();
+        expect(t.photo, t.id).toBeTruthy();
+      }
+    }
+  });
+  it("uses before and after photos where one photo cannot show the change", () => {
+    for (const id of ["standby-off", "geyser-short", "led-swap", "bldc-fan"]) {
+      const t = getTask(id)!;
+      expect(t.proof, id).toBe("before-after");
+      expect(t.before, id).toBeTruthy();
+    }
+    for (const t of TASKS.filter((x) => x.proof === "photo")) expect(t.before, t.id).toBeUndefined();
+  });
+});
+
+describe("tasks are worded for the home", () => {
+  it("names only the heavy appliances the home owns in the peak task", () => {
+    const t = getTaskFor("peak-shift", eq({ washingMachine: true, waterPump: true }))!;
+    expect(t.photo).toBe("Your washing machine or water pump running, sent outside 6–10 PM.");
+    expect(t.description).not.toContain("geyser");
+  });
+  it("counts a pressure cooker on induction as electricity, not gas", () => {
+    const gas = getTaskFor("pressure-cook", eq({ lpg: true, inductionStove: true }))!;
+    const induction = getTaskFor("pressure-cook", eq({ inductionStove: true }))!;
+    expect(gas.kgSaved).toBeGreaterThan(0);
+    expect(gas.kwhSaved).toBe(0);
+    expect(induction.kgSaved).toBe(0);
+    expect(induction.kwhSaved).toBeGreaterThan(0);
+    expect(induction.photo).toContain("induction");
+    expect(induction.points).toBeGreaterThan(0);
   });
 });
 

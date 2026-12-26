@@ -96,10 +96,16 @@ export interface Task {
   assumption: string;
   /** Hours of the day (India time) when the task can be claimed. Outside them the server refuses it. */
   window?: { fromHour: number; toHour: number };
-  /** Tasks that need a photo, checked by AI (or a person when AI is off), before any points are awarded. */
-  proof?: "photo";
-  /** What the photo should show, in a few words for the household. */
+  /**
+   * Tasks that need proof from the camera, checked by AI (or a person when AI is off), before any points are awarded.
+   * "photo" is one photo. "before-after" is two photos of the same spot, before and after the change, which the
+   * app joins side by side, for changes one photo cannot prove (a socket switched off, a bulb swapped).
+   */
+  proof?: "photo" | "before-after";
+  /** What the photo (for before-after tasks, the after photo) should show, in a few words for the household. */
   photo?: string;
+  /** Before-after tasks only: what the before photo should show. */
+  before?: string;
 }
 
 export interface Completion {

@@ -155,16 +155,25 @@ async function askGeminiModel<T extends z.ZodType>(o: AskOptions<T>, model: stri
 }
 
 /** What the AI should see in the photo for each proof task. */
+/**
+ * Before-after tasks arrive as one picture: the app puts the two camera photos side by side and writes BEFORE and
+ * AFTER on them. Both halves must show what they should, in the same spot.
+ */
+const pair = (before: string, after: string) =>
+  `Two photos joined side by side by the LiFE-OS app. The left one, labelled BEFORE, should show: ${before} The right one, labelled AFTER, should show: ${after} ` +
+  "It matches only when both halves show what they should and look like the same place (same wall, holder, appliance or room). If the two halves show different places, or the AFTER photo does not show the change, it does not match. " +
+  "The BEFORE and AFTER labels and the line between the photos were added by the app: they are not editing and not a sign of AI.";
+
 const LOOK_FOR: Record<string, string> = {
-  "led-swap": "LED bulbs or LED tube lights: either fitted and switched on in a home, or their retail box showing 'LED' and the wattage. Old incandescent bulbs, CFL spirals or plain fluorescent tubes do not count.",
+  "led-swap": pair("an old bulb or tube light in its holder or fitting: a yellow filament bulb, a CFL spiral or a plain fluorescent tube.", "an LED bulb or LED tube fitted in the same holder or fitting, switched on. An LED in its box only does not count."),
   "bee-appliance": "A BEE (Bureau of Energy Efficiency, India) star label on an appliance such as a fridge, AC, fan or washing machine. Count the filled stars; it should be 5 stars. Read the brand and model if visible.",
-  "bldc-fan": "A BLDC ceiling fan: its box, its label, or the fan fitted with a BLDC-style motor housing. Look for the words 'BLDC' or 'Brushless DC', a BEE star label, and a power rating of about 26 to 35 W. An ordinary 70 to 80 W induction fan does not count.",
+  "bldc-fan": pair("an ordinary ceiling fan fitted on the ceiling.", "a BLDC ceiling fan fitted in the same place, with its box or label in view if possible. Look for the words 'BLDC' or 'Brushless DC', a BEE star label, a slim BLDC-style motor housing or a power rating of about 26 to 35 W. The same old fan in both halves does not match."),
   "solar-water-heater": "A solar water heater on a roof: evacuated glass tubes or a flat collector panel joined to an insulated water tank. Solar PV panels for electricity are a different thing and do not count here.",
   "solar-installed": "Rooftop solar PV: panels on a roof, or the solar inverter or its display. Read the system size in kW or the panel wattage if it is visible.",
   "ac-setpoint": "An air conditioner's display or its remote control showing the set temperature. It should be 24, 25 or 26 °C: read the number. If it clearly shows 23 °C or lower, it does not match. A photo of the AC remote's own screen is a real photo, not a reused one.",
   "peak-shift": "A heavy home appliance in use: a washing machine running, an electric geyser, an iron, a water pump or motor, or an electric vehicle charging.",
-  "standby-off": "Wall sockets with their switches turned off, or plugs pulled out, for devices like a TV, set-top box, Wi-Fi box or phone chargers. On Indian switch boards, check the switch is in the off position.",
-  "geyser-short": "An electric water heater (geyser), or its wall switch, switched off.",
+  "standby-off": pair("a wall socket switched on for a device like a TV, set-top box, Wi-Fi box or charger, ideally with a standby light lit.", "the same socket with its switch turned off or the plug pulled out, and the standby light off. On Indian switch boards, check the switch position changed."),
+  "geyser-short": pair("an electric water heater (geyser) or its wall switch, switched on: the geyser's light lit or the switch in the on position.", "the same geyser or switch turned off: the light off or the switch in the off position."),
   "air-dry": "Clothes drying in the air: on a clothesline, a drying rack, a balcony rail or a terrace. Clothes inside a dryer do not count.",
   "transit-day": "A bus, metro, suburban train or train ticket or pass, or the inside of a bus, metro or train. A ticket shown in a phone app counts: a photo of a phone showing a digital ticket is not a reused photo for this task.",
   "pressure-cook": "A pressure cooker, ideally on a stove or in use.",

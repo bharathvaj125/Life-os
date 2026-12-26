@@ -76,7 +76,7 @@ describe("weather rule for the AC task", () => {
 
 describe("photo-proof tasks", () => {
   it("cover every task except the two the app sees by itself, each with a photo hint", () => {
-    const noPhoto = TASKS.filter((t) => t.proof !== "photo").map((t) => t.id).sort();
+    const noPhoto = TASKS.filter((t) => !t.proof).map((t) => t.id).sort();
     expect(noPhoto).toEqual(["join-challenge", "solar-estimate"]);
     for (const t of TASKS.filter((x) => x.proof)) expect(t.photo).toBeTruthy();
   });

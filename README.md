@@ -13,7 +13,7 @@
 ![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs)
 ![React 19](https://img.shields.io/badge/React-19-149eca?logo=react)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript)
-![Tests](https://img.shields.io/badge/tests-284%20passing-2e7d32)
+![Tests](https://img.shields.io/badge/tests-288%20passing-2e7d32)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e?logo=supabase)
 ![Android](https://img.shields.io/badge/Android-app-3ddc84?logo=android)
 ![Mission LiFE](https://img.shields.io/badge/Mission-LiFE-f59e0b)
@@ -33,7 +33,7 @@
 | **Who it is for** | Households (Tamil Nadu and Andhra Pradesh first), college students and coordinators, rooftop solar installers, and local administrators. |
 | **The one rule** | Every action is converted to kilograms of CO₂ with published factors. Points are always `10 × kg`. A point means the same thing in a Madurai flat and a Chennai hostel. |
 | **What makes it different** | **Nothing important is typed.** Units come from the official TNPDCL bill PDF or the DISCOM's own page, gas from the refill SMS, kilometres from an odometer photo. **Evidence decides how much a saving counts.** |
-| **Status** | Live since November 2026. 284 unit tests. Runs with no setup on a local JSON store, or on Supabase PostgreSQL in production. |
+| **Status** | Live since November 2026. 288 unit tests. Runs with no setup on a local JSON store, or on Supabase PostgreSQL in production. |
 
 <table>
   <tr>
@@ -130,7 +130,7 @@ flowchart LR
 1. **Set up in three steps.** After sign-up the app asks for the electricity bill, then the gas refill SMS, then shows the footprint those answers produce. Each step can be skipped; a reminder stays until it is done.
 2. **See where the carbon comes from.** Electricity, cooking gas and travel, per month and per person, with the working behind every number.
 3. **Get a plan for this home.** Changes ranked by kg of CO₂ a year, with the rupees the bill would really drop by and the upfront cost. Only equipment the home owns is shown. An AI coach turns this into a short personal plan.
-4. **Act, and prove it.** Daily and weekly actions tied to the hour of day and the weather. Big changes are proved with a live-camera photo; travel with odometer photos; the real test is the next bill.
+4. **Act, and prove it.** Daily and weekly actions picked for the appliances the home owns, tied to the hour of day and the weather. Every action is proved with the live camera: one photo, or a **before and after pair** of the same spot where one photo cannot show the change (a socket switched off, a bulb or fan swapped). Travel is proved with odometer photos; the real test is the next bill.
 5. **Get rewarded for checked cuts.** Green points, scratch cards that can hold sponsored prizes, streaks, levels, and a weekly **Green Rating** that works like a contest rating.
 
 ### The evidence ladder
@@ -141,7 +141,8 @@ flowchart LR
 | **Andhra Pradesh DISCOM page** (APCPDCL, APSPDCL, APEPDCL) | The page is opened in the app from the DISCOM's own site; rules and AI must agree on the units | Measured, from the units on the page | **In full** for the footprint; no bonus (page text is not a signed file) |
 | **Gas refill SMS** (Indane, HP Gas, Bharat Gas) | Booking number counts once across all accounts; refills at least 14 days apart; last 120 days only | Measured: cylinders × 42.3 kg | **In full** |
 | **Odometer photo** | Live camera only; the AI reads the km; jumps over 1,000 km go to a person | Measured: km × vehicle factor | **In full** |
-| **Appliance photo** (LED, BLDC fan, 5-star label) | Live camera only; the appliance is there and installed | Calculated: power saved × stated hours × grid factor | **In full**, first year once |
+| **Before and after photos** (LED, BLDC fan, standby off, geyser off) | Live camera only; two photos of the same spot, joined by the app; the AI checks both halves show the change | Calculated: power saved × stated hours × grid factor | **In full** (upgrades: first year, once) |
+| **Appliance photo** (5-star label, AC at 24–26 °C, laundry on the line) | Live camera only; the thing is there; time-of-day tasks only in their hours | Calculated: power saved × stated hours × grid factor | **In full** |
 | **Solar water heater or rooftop solar photo** | The system is installed | Calculated from PVGIS sunshine for that roof | **In full**, always checked by a person |
 | **Campus event check-in** | A 6-digit code that changes every 30 seconds | Calculated from the event and the student's usual travel | **In full** |
 | **Honor log** (a habit nobody can photograph) | Friends second it; random spot-checks ask for a photo | Calculated | **25%**, at most 20 points a day, never wins prizes |
@@ -445,7 +446,7 @@ The app in [`android/`](android/) wraps the website and adds what a browser cann
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | `tsc --noEmit`, strict mode |
 | `npm run lint` | ESLint, zero warnings allowed |
-| `npm test` | **284 Vitest unit tests** across calculations, bills, SMS, photo rules, campus, AI request shapes and more |
+| `npm test` | **288 Vitest unit tests** across calculations, bills, SMS, photo rules, campus, AI request shapes and more |
 
 ## Limitations
 

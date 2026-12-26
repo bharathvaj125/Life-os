@@ -43,7 +43,9 @@ describe("vehicle wording", () => {
     expect(title({ petrolCar: true })).toMatch(/car/i);
     expect(title({ petrolTwoWheeler: true })).toMatch(/bike or scooter/i);
     expect(title({ petrolCar: true, petrolTwoWheeler: true })).toMatch(/car or two-wheeler/i);
-    expect(title(undefined)).toMatch(/vehicle/i);
+    // A home with unknown equipment is not offered the task, but an older completion still reads sensibly.
+    expect(title(undefined)).toBeUndefined();
+    expect(getTaskFor("transit-day", undefined)!.title).toMatch(/vehicle/i);
   });
   it("counts the smaller saving for a two-wheeler", () => {
     expect(getTaskFor("transit-day", eq({ petrolTwoWheeler: true }))!.kgSaved).toBeLessThan(getTaskFor("transit-day", eq({ petrolCar: true }))!.kgSaved);

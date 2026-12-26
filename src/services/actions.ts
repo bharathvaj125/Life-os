@@ -63,7 +63,8 @@ export async function completeTask(user: User, taskId: string, now: Date = new D
   // One-time upgrades are held to what the home's own bill allows, so read the newest month first.
   const task = getTaskFor(taskId, user.equipment, latestMonthlyKwh(await listSnapshots(user.id)));
   if (!task) throw new ApiError(404, "That task does not exist.");
-  if (!taskApplies(task, user.equipment, user.roofAccess)) throw new ApiError(403, "That task does not apply to your home.");
+  // A photo that was approved was checked against the home's equipment when it was sent.
+  if (!opts.approvedProof && !taskApplies(task, user.equipment, user.roofAccess)) throw new ApiError(403, "That task does not apply to your home.");
   if (task.proof && !opts.approvedProof) throw new ApiError(403, "This one needs a photo. Send it from the Actions page and the AI checks it in a few seconds.");
   // Only the AC task needs the forecast, so only it pays for a weather lookup.
   const blocked = taskBlockReason(task, { hour: istHour(now), maxC: task.id === "ac-setpoint" ? await getTodayMaxTemp(user.pincode) : null });
